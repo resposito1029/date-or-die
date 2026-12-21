@@ -1,0 +1,389 @@
+(() => {
+  const { DOD_API: api, DOD_CONFIG: cfg, DOD_QUESTIONS: questions, DOD_GENDERS: genders, h, euros } = window;
+  const main = document.querySelector('main');
+  let me = null; // { email, profile, ticket, selfieUrl } once logged in
+  let loginEmail = '';
+
+  const toHash = (path) => '#' + path.slice(1).replace('/', '-'); // '/q/3' becomes '#q-3'
+  const go = (path) => { if (location.hash === toHash(path)) render(); else location.hash = toHash(path); };
+  const link = (path, text, cls) => h('a', { href: toHash(path), class: cls }, text);
+  const profile = () => me?.profile ?? {};
+
+  // ---- what is still missing, in the order we ask for it
+  const consentDone = () => !!(profile().terms_accepted_at && profile().matching_consent_at);
+  const aboutDone = () => {
+    const p = profile();
+    return !!(p.first_name && p.age && p.gender && (p.gender !== 'self_describe' || p.gender_text)
+      && p.open_to?.length && p.age_min && p.age_max);
+  };
+  const firstOpenQuestion = () => questions.findIndex((q) => !profile().answers?.[q.id]);
+  const nextStep = () => {
+    if (!consentDone()) return '/consent';
+    if (!aboutDone()) return '/about';
+    if (!me.selfieUrl) return '/selfie';
+    const q = firstOpenQuestion();
+    if (q >= 0) return `/q/${q + 1}`;
+    return me.ticket ? '/me' : '/answers';
+  };
+
+  const save = async (patch) => { me.profile = await api.saveProfile(patch, !!me.profile); };
+
+  const messages = {
+    profile_incomplete: 'Something is still missing. Check your answers and selfie.',
+    signups_closed: 'Sign-ups are closed right now. Your profile is saved.',
+    not_allowed: 'This account can’t join. Email us if you think that’s wrong.',
+  };
+  const explain = (err) => {
+    const text = String(err?.message ?? err);
+    const known = Object.keys(messages).find((k) => text.includes(k));
+    if (known) return messages[known];
+    if (/rate limit|security purposes/i.test(text)) return 'Too many tries. Wait a minute, then try again.';
+    if (/expired|invalid/i.test(text) && /token|otp/i.test(text)) return 'That code is wrong or expired. Ask for a new one.';
+    console.error(err);
+    return 'That didn’t work. Check your connection and try again.';
+  };
+
+  // A form that locks while it saves and shows what went wrong underneath.
+  const form = (submitLabel, onSubmit, ...body) => {
+    const error = h('p', { class: 'error', role: 'alert' });
+    const button = h('button', { class: 'primary', type: 'submit' }, submitLabel);
+    return h('form', {
+      noValidate: true,
+      onsubmit: async (e) => {
+        e.preventDefault();
+        error.textContent = '';
+        button.disabled = true;
+        try {
+          const problem = await onSubmit(e.target);
+          if (problem) error.textContent = problem;
+        } catch (err) { error.textContent = explain(err); }
+        button.disabled = false;
+        if (error.textContent) error.scrollIntoView({ block: 'nearest' });
+      },
+    }, ...body, error, button);
+  };
+
+  const choice = (type, name, value, label, checked, onchange) =>
+    h('label', { class: 'choice' }, h('input', { type, name, value, checked, onchange }), h('span', {}, label));
+  const checkbox = (name, checked, ...label) =>
+    h('label', { class: 'tick' }, h('input', { type: 'checkbox', name, checked }), h('span', {}, ...label));
+  const field = (label, input, hint) => {
+    const id = input.name;
+    input.id = id;
+    if (hint) input.setAttribute('aria-describedby', id + '-hint');
+    return h('div', { class: 'field' }, h('label', { htmlFor: id }, label), input,
+      hint && h('p', { class: 'hint', id: id + '-hint' }, hint));
+  };
+  const number = (name, value) =>
+    h('input', { name, type: 'number', inputMode: 'numeric', min: 18, max: 99, value: value ?? '' });
+  const age = (f, name) => { const n = Number(f.elements[name].value); return Number.isInteger(n) ? n : NaN; };
+
+  // ---- screens
+  const screens = {
+    ''() {
+      return h('div', { class: 'landing' },
+        h('header', { class: 'hero' },
+          h('h1', { class: 'title' }, 'Date or Die'),
+          h('p', { class: 'lede' }, 'A dating game, played in person, in one night. Most players die.'),
+          link(me ? nextStep() : '/login', me ? 'Continue' : 'Sign up', 'primary'),
+          !me && link('/login', 'Log in', 'quiet')),
+        h('section', {},
+          h('h2', {}, 'How a night runs'),
+          h('ol', { class: 'steps' },
+            ...[
+              ['Sign up', 'Answer 13 questions, then pay for your place.'],
+              ['Arrive', 'Show your ID at the door and get your number.'],
+              ['Hunt', 'We send you your match’s number. Go find them.'],
+              ['Commit or die', 'Walk into TEMP.le together. Commit, or leave for the Dead Pool.'],
+              ['Survive', 'Two more rounds. Talk for 15 minutes, then choose again. If either of you says no, you both die.'],
+            ].map(([t, d]) => h('li', {}, h('h3', {}, t), h('p', {}, d))))),
+        h('section', {},
+          h('h2', {}, 'If you die'),
+          h('p', { class: 'body' }, 'You get a last shot, a dance floor, and a room full of other dead people.')),
+        h('section', {},
+          h('h2', {}, 'Tickets'),
+          h('p', { class: 'body' }, 'Early bird €25 for the first 40 sign-ups, then €30. Non-refundable. 18+. Amsterdam, date to be announced.'),
+          !me && link('/login', 'Sign up', 'primary')));
+    },
+
+    login() {
+      const email = h('input', { name: 'email', type: 'email', autocomplete: 'email', value: loginEmail });
+      return screen('Your email', 'New or returning, it’s the same step. No password.',
+        form('Send me a code', async () => {
+          const value = email.value.trim();
+          if (!/^\S+@\S+\.\S+$/.test(value)) return 'Enter your email address.';
+          loginEmail = value;
+          await api.sendCode(value);
+          go('/code');
+        }, field('Email', email)));
+    },
+
+    code() {
+      if (!loginEmail) return redirect('/login');
+      const code = h('input', { name: 'code', inputMode: 'numeric', autocomplete: 'one-time-code', class: 'code' });
+      return screen('Check your email', `We sent a code and a link to ${loginEmail}. Type the code, or open the link on this phone.`,
+        form('Continue', async () => {
+          const token = code.value.replace(/\D/g, '');
+          if (token.length < 6) return 'Enter the code from the email.';
+          await api.verifyCode(loginEmail, token);
+          me = await api.loadMe();
+          go(nextStep());
+        }, field('Code', code)),
+        link('/login', 'Use another email or get a new code', 'quiet'));
+    },
+
+    consent() {
+      const p = profile();
+      return screen('Before we start', null,
+        form('Continue', async (f) => {
+          if (!f.elements.terms.checked || !f.elements.matching.checked) return 'The first two boxes are needed to take part.';
+          await save({
+            terms_accepted_at: new Date().toISOString(), terms_version: cfg.termsVersion,
+            matching_consent_at: new Date().toISOString(),
+            news_opt_in_at: f.elements.news.checked ? new Date().toISOString() : null,
+          });
+          go(nextStep());
+        },
+        checkbox('terms', !!p.terms_accepted_at, 'I’m 18+, the details I give are true, and I agree to the ',
+          h('a', { href: 'terms.html', target: '_blank' }, 'Event terms'), ' and ',
+          h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy text'), '.'),
+        checkbox('matching', !!p.matching_consent_at, 'I agree that my answers, including who I’m open to dating, are used to match me.'),
+        checkbox('news', !!p.news_opt_in_at, 'Email me about future Date or Die nights. (Optional)')));
+    },
+
+    about() {
+      if (!consentDone()) return redirect('/consent');
+      const p = profile();
+      const describe = field('In your own words', h('input', { name: 'gender_text', maxLength: 60, value: p.gender_text ?? '' }));
+      describe.hidden = p.gender !== 'self_describe';
+      return screen('About you', null,
+        form(me.ticket ? 'Save' : 'Continue', async (f) => {
+          const first_name = f.elements.first_name.value.trim();
+          const gender = f.elements.gender.value;
+          const gender_text = gender === 'self_describe' ? f.elements.gender_text.value.trim() : null;
+          const open_to = [...f.querySelectorAll('[name=open_to]:checked')].map((i) => i.value);
+          const [a, lo, hi] = ['age', 'age_min', 'age_max'].map((n) => age(f, n));
+          if (!first_name) return 'Enter your first name.';
+          if (!f.elements.age.value) return 'Enter your age.';
+          if (a < 18) return 'Date or Die is 18+.';
+          if (!(a <= 99)) return 'Check your age.';
+          if (!gender) return 'Pick your gender.';
+          if (gender === 'self_describe' && !gender_text) return 'Describe your gender in your own words.';
+          if (!open_to.length) return 'Pick at least one under “Open to dating”.';
+          if (!(lo >= 18 && hi <= 99 && lo <= hi)) return 'Check your preferred age range: 18 or older, lowest first.';
+          await save({ first_name, age: a, gender, gender_text, open_to, age_min: lo, age_max: hi });
+          go(nextStep());
+        },
+        field('First name', h('input', { name: 'first_name', autocomplete: 'given-name', maxLength: 60, value: p.first_name ?? '' })),
+        field('Your age', number('age', p.age),
+          'We check ID at the door. Wrong age or a fake identity means no entry, no refund, and no future nights.'),
+        h('fieldset', {}, h('legend', {}, 'Your gender'),
+          Object.entries(genders).map(([k, v]) => choice('radio', 'gender', k, v, p.gender === k,
+            () => { describe.hidden = k !== 'self_describe'; })), describe),
+        h('fieldset', {}, h('legend', {}, 'Open to dating'),
+          Object.entries(genders).map(([k, v]) => choice('checkbox', 'open_to', k, v, p.open_to?.includes(k)))),
+        h('fieldset', { class: 'range' }, h('legend', {}, 'Preferred age range'),
+          field('Min', number('age_min', p.age_min)), field('Max', number('age_max', p.age_max)))));
+    },
+
+    selfie() {
+      if (!consentDone()) return redirect('/consent');
+      let blob = null;
+      const preview = h('img', { class: 'selfie', alt: 'Your selfie', src: me.selfieUrl ?? '', hidden: !me.selfieUrl });
+      const pickLabel = h('span', {}, me.selfieUrl ? 'Choose another' : 'Add a selfie');
+      const problem = h('p', { class: 'error', role: 'alert' });
+      const input = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', onchange: async () => {
+        if (!input.files[0]) return;
+        problem.textContent = '';
+        try {
+          blob = await shrink(input.files[0]);
+          preview.src = URL.createObjectURL(blob);
+          preview.hidden = false;
+          pickLabel.textContent = 'Choose another';
+        } catch { problem.textContent = 'We can’t read that photo. Try a JPG or take a new one.'; }
+      } });
+      return screen('Add a selfie',
+        'Only organisers see this, to check it’s you at the door. Never shown to other guests, never posted. Saved to your profile for future nights.',
+        form(me.ticket ? 'Save' : 'Continue', async () => {
+          if (!blob && !me.selfieUrl) return 'Add a selfie to continue.';
+          if (blob) me.selfieUrl = await api.uploadSelfie(blob);
+          go(nextStep());
+        }, preview, h('label', { class: 'secondary' }, input, pickLabel), problem));
+    },
+
+    q(n) {
+      const i = Number(n) - 1;
+      const q = questions[i];
+      if (!q) return redirect('/answers');
+      if (!consentDone()) return redirect('/consent');
+      const answers = { ...profile().answers };
+      const strikes = { ...profile().strikes };
+      const returning = firstOpenQuestion() < 0; // editing: go back to the overview
+      const flip = h('div', { class: 'flip' });
+
+      const drawFlip = () => {
+        flip.replaceChildren();
+        if (q.noFlipSide || !answers[q.id]) return;
+        flip.append(
+          h('h2', { id: 'flip-label' }, 'Fine in a partner'),
+          h('p', { class: 'hint' }, 'Strike out one if you need to.'),
+          h('div', { class: 'chips', role: 'group', 'aria-labelledby': 'flip-label' },
+            Object.entries(q.options).map(([k, v]) => {
+              const own = answers[q.id] === k;
+              const struck = strikes[q.id] === k;
+              return h('button', {
+                type: 'button', disabled: own, class: struck ? 'chip struck' : 'chip',
+                'aria-pressed': String(!struck),
+                onclick: () => {
+                  if (struck) delete strikes[q.id]; else strikes[q.id] = k;
+                  drawFlip();
+                },
+              }, v);
+            })));
+      };
+      drawFlip();
+
+      return h('div', { class: 'screen' },
+        h('div', { class: 'progress' },
+          h('span', {}, `${i + 1} / ${questions.length}`),
+          h('progress', { max: questions.length, value: i + 1, 'aria-label': 'Questions done' })),
+        q.topic && h('p', { class: 'topic' }, q.topic),
+        h('h1', { id: 'question' }, q.text),
+        form(returning ? 'Save' : 'Next', async () => {
+          if (!answers[q.id]) return 'Pick one answer.';
+          await save({ answers, strikes });
+          go(returning ? '/answers' : nextStep());
+        },
+        h('div', { class: 'options', role: 'radiogroup', 'aria-labelledby': 'question' },
+          Object.entries(q.options).map(([k, v]) => choice('radio', 'answer', k, v, answers[q.id] === k, () => {
+            answers[q.id] = k;
+            if (strikes[q.id] === k) delete strikes[q.id];
+            drawFlip();
+          }))),
+        flip),
+        returning ? link('/answers', 'Back without saving', 'quiet')
+          : i > 0 && link(`/q/${i}`, 'Previous', 'quiet'));
+    },
+
+    answers() {
+      if (nextStep() !== '/answers' && nextStep() !== '/me') return redirect(nextStep());
+      const p = profile();
+      const row = (path, label, value, struck) => h('li', {}, h('a', { href: toHash(path) },
+        h('span', { class: 'label' }, label), h('span', {}, value),
+        struck && h('span', { class: 'struck' }, struck)));
+      const list = h('ul', { class: 'review' },
+        row('/about', 'About you', `${p.first_name}, ${p.age}, ${p.gender === 'self_describe' ? p.gender_text : genders[p.gender]}`),
+        row('/about', 'Open to dating', `${p.open_to.map((g) => genders[g]).join(', ')}, ${p.age_min} to ${p.age_max}`),
+        row('/selfie', 'Selfie', 'Added'),
+        questions.map((q, i) => row(`/q/${i + 1}`, q.topic || q.text, q.options[p.answers[q.id]], q.options[p.strikes[q.id]])));
+      return screen('Your answers', 'Tap a line to change it.', list,
+        me.ticket ? link('/me', 'Back to my account', 'primary')
+          : form('Finish sign-up', async () => { me.ticket = await api.completeSignup(); go('/me'); }));
+    },
+
+    me() {
+      const t = me.ticket;
+      const p = profile();
+      const pay = t && cfg.paymentLinks[t.tier];
+      const status = h('p', { class: 'hint', role: 'status' });
+      const attempt = (fn) => async () => {
+        status.textContent = '';
+        try { await fn(); } catch (err) { status.textContent = explain(err); }
+      };
+      return h('div', { class: 'screen' },
+        h('h1', {}, p.first_name ? `Hello, ${p.first_name}` : 'My account'),
+        h('p', { class: 'hint' }, me.email),
+        t ? h('section', { class: 'ticket' },
+          h('p', { class: 'price' }, euros(t.price_cents)),
+          t.status === 'paid'
+            ? h('p', {}, 'Paid. You’re in. We’ll email you the date and details.')
+            : [
+              h('p', {}, t.tier === 'early' ? 'Early bird price, held for you.' : 'Your place is held.'),
+              pay ? h('a', { class: 'primary', href: pay, rel: 'noopener' }, `Pay ${euros(t.price_cents)}`)
+                : h('p', { class: 'hint' }, 'Payment opens soon. We’ll email you.'),
+              h('p', { class: 'hint' }, 'Non-refundable.'),
+            ])
+          : link(nextStep(), 'Finish sign-up', 'primary'),
+        h('nav', { class: 'menu', 'aria-label': 'Account' },
+          firstOpenQuestion() < 0 && link('/answers', 'Change my answers'),
+          me.selfieUrl && link('/selfie', 'Change my selfie'),
+          me.profile && h('button', { type: 'button', onclick: attempt(async () => {
+            await save({ news_opt_in_at: p.news_opt_in_at ? null : new Date().toISOString() });
+            render();
+          }) }, p.news_opt_in_at ? 'Stop emails about future nights' : 'Email me about future nights'),
+          me.profile && h('button', { type: 'button', onclick: download }, 'Download my data'),
+          p.matching_consent_at && link('/withdraw', 'Withdraw matching consent'),
+          h('button', { type: 'button', onclick: attempt(async () => { await api.signOut(); me = null; go(''); }) }, 'Log out'),
+          link('/delete', 'Delete my account', 'danger')),
+        status);
+    },
+
+    withdraw() {
+      return screen('Withdraw matching consent',
+        'We erase your 13 answers and who you’re open to dating. Without them we can’t match you, and an unpaid place is released. Your account stays.',
+        form('Withdraw and erase', async () => {
+          await save({ matching_consent_at: null });
+          me = await api.loadMe();
+          go('/me');
+        }), link('/me', 'Keep everything', 'quiet'));
+    },
+
+    delete() {
+      const paid = me.ticket?.status === 'paid';
+      return screen('Delete my account', 'Removes your profile, answers and selfie. This can’t be undone.',
+        paid && h('p', { class: 'warning' }, 'You have a paid ticket. Deleting gives up your place, without a refund.'),
+        form('Delete everything', async () => { await api.deleteAccount(); me = null; go('/deleted'); }),
+        link('/me', 'Keep my account', 'quiet'));
+    },
+
+    deleted() {
+      return screen('You’re gone', 'Your profile, answers and selfie are deleted.', link('', 'Back to the start', 'quiet'));
+    },
+  };
+
+  const screen = (title, intro, ...body) =>
+    h('div', { class: 'screen' }, h('h1', {}, title), intro && h('p', { class: 'intro' }, intro), ...body);
+  const redirect = (path) => { location.replace(toHash(path)); return null; };
+
+  const download = () => {
+    const { profile: p, ticket, email } = me;
+    const file = new Blob([JSON.stringify({ email, profile: p, ticket }, null, 2)], { type: 'application/json' });
+    const a = h('a', { href: URL.createObjectURL(file), download: 'date-or-die-my-data.json' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
+  // Redrawing to a small JPEG also strips the location and camera data phones hide in photos.
+  const shrink = async (file) => {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
+    const canvas = h('canvas', { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/jpeg', 0.85));
+  };
+
+  const open = new Set(['', 'login', 'code', 'deleted']);
+  const render = () => {
+    const [name, arg] = location.hash.slice(1).split('-');
+    const known = Object.hasOwn(screens, name) ? name : '';
+    if (!me && !open.has(known)) return redirect('/login');
+    if (me && known === 'login') return redirect(nextStep());
+    const view = screens[known](arg);
+    if (!view) return;
+    main.replaceChildren(view);
+    window.scrollTo(0, 0);
+    const heading = main.querySelector('h1');
+    if (known && heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+  };
+
+  (async () => {
+    // An emailed link lands here with tokens or an error in the hash; loadMe lets Supabase read it first.
+    const fromEmail = /access_token|error_description/.test(location.hash);
+    const expired = /error_description/.test(location.hash);
+    try { me = await api.loadMe(); } catch (err) { console.error(err); }
+    window.addEventListener('hashchange', render);
+    if (fromEmail) history.replaceState(null, '', location.pathname + location.search + toHash(me ? nextStep() : '/login'));
+    render();
+    if (expired && !me) main.querySelector('.error').textContent = 'That link has expired. Ask for a new one.';
+  })();
+})();

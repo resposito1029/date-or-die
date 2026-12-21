@@ -1,0 +1,97 @@
+// Clicks through the whole sign-up on a phone-sized screen, on the demo API.
+// CHROME=/path/to/chrome node tests/browser.mjs [screenshot folder]   (needs playwright-core)
+import { createServer } from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+const root = new URL('..', import.meta.url).pathname;
+const shots = process.argv[2];
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
+const server = createServer((req, res) => {
+  let f = req.url.split('?')[0]; if (f === '/') f = '/index.html';
+  if (f === '/js/api.js') f = '/tests/demo-api.js';
+  if (!existsSync(root + f)) { res.writeHead(404).end(); return; }
+  res.writeHead(200, { 'content-type': types[f.split('.').pop()] ?? 'text/plain' }).end(readFileSync(root + f));
+}).listen(0);
+const base = `http://localhost:${server.address().port}/`;
+const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const page = await browser.newPage({ viewport: { width: 375, height: 740 }, deviceScaleFactor: 2 });
+page.setDefaultTimeout(5000);
+const problems = [];
+page.on('pageerror', (e) => problems.push(e.message));
+page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+const h1 = (t) => page.getByRole('heading', { level: 1, name: t }).waitFor();
+const next = (t) => page.getByRole('button', { name: t, exact: true }).click();
+const shot = async (n) => {
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n}: page scrolls sideways`);
+  if (shots) await page.screenshot({ path: `${shots}/${n}.png` });
+};
+
+try {
+  await page.goto(base); await h1('Date or Die'); await page.evaluate(() => document.fonts.ready); await shot('1-landing');
+  await page.goto(base + '#me'); await h1('Your email'); // not logged in
+  await next('Send me a code'); await page.getByText('Enter your email address.').waitFor();
+  await page.getByLabel('Email').fill('a@example.com'); await next('Send me a code');
+  await h1('Check your email'); await page.getByLabel('Code').fill('123456'); await next('Continue');
+
+  await h1('Before we start');
+  const boxes = page.getByRole('checkbox');
+  for (let i = 0; i < 3; i++) assert.equal(await boxes.nth(i).isChecked(), false, 'consent starts unticked');
+  await boxes.nth(0).check(); await next('Continue'); await page.getByText('The first two boxes are needed').waitFor();
+  await shot('2-consent'); await boxes.nth(1).check(); await next('Continue');
+
+  await h1('About you');
+  await page.getByLabel('First name').fill('Sam'); await page.getByLabel('Your age').fill('17');
+  await next('Continue'); await page.getByText('Date or Die is 18+.').waitFor();
+  await page.getByLabel('Your age').fill('31'); await page.getByRole('radio', { name: 'Non-binary' }).check({ force: true });
+  await page.getByRole('checkbox', { name: 'Woman' }).check({ force: true }); await page.getByRole('checkbox', { name: 'Man', exact: true }).check({ force: true });
+  await page.getByLabel('Min').fill('40'); await page.getByLabel('Max').fill('28');
+  await next('Continue'); await page.getByText('lowest first').waitFor();
+  await page.getByLabel('Min').fill('28'); await page.getByLabel('Max').fill('38');
+  await page.evaluate(() => scrollTo(0, 0)); await shot('3-about'); await next('Continue');
+
+  await h1('Add a selfie'); await next('Continue'); await page.getByText('Add a selfie to continue.').waitFor();
+  const png = await page.screenshot(); // any image will do
+  await page.locator('input[type=file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: png });
+  await page.getByAltText('Your selfie').waitFor(); await next('Continue');
+
+  const questions = await page.evaluate(() => window.DOD_QUESTIONS);
+  assert.equal(questions.length, 13);
+  for (const [i, q] of questions.entries()) {
+    await h1(q.text);
+    const [first, second] = Object.values(q.options);
+    if (i === 0) { await next('Next'); await page.getByText('Pick one answer.').waitFor(); }
+    await page.getByRole('radio', { name: first, exact: true }).check({ force: true });
+    const chips = page.locator('.chip');
+    assert.equal(await chips.count(), q.noFlipSide ? 0 : Object.keys(q.options).length, q.id);
+    if (!q.noFlipSide) {
+      assert.ok(await chips.nth(0).isDisabled(), 'own answer greyed');
+      await chips.nth(2).click(); await chips.nth(1).click();
+      assert.equal(await page.locator('.chip.struck').count(), 1, 'one strike only');
+      if (i === 0) { // switching to the struck answer clears the strike
+        await page.getByRole('radio', { name: second, exact: true }).check({ force: true });
+        assert.equal(await page.locator('.chip.struck').count(), 0);
+        await page.getByRole('radio', { name: first, exact: true }).check({ force: true }); await chips.nth(1).click();
+      }
+      if (i === 3) await shot('4-question');
+    }
+    await next('Next');
+  }
+  await h1('Your answers'); await shot('5-review');
+  await page.getByRole('link', { name: /^Kids/ }).click(); await page.getByRole('radio', { name: 'No', exact: true }).check({ force: true }); await next('Save');
+  await h1('Your answers'); await next('Finish sign-up');
+  await h1('Hello, Sam'); await page.getByText('€25', { exact: true }).waitFor(); await shot('6-account');
+  await page.getByRole('link', { name: 'Withdraw matching consent' }).click(); await next('Withdraw and erase');
+  await h1('Hello, Sam'); assert.equal(await page.getByText('€25').count(), 0);
+  await page.getByRole('link', { name: 'Delete my account' }).click(); await next('Delete everything'); await h1('You’re gone');
+  await page.goto(base + '#me'); await h1('Your email');
+
+  await page.addInitScript(() => { window.DEMO_GUESTS = [
+    { user_id: '1', ticket_id: 't1', email: 'a@example.com', first_name: '=Sam', age: 31, gender: 'woman', open_to: ['man', 'non_binary'], age_min: 28, age_max: 38, price_cents: 2500, status: 'reserved' },
+    { user_id: '2', email: 'b@example.com', open_to: [] }]; });
+  await page.goto(base + 'organiser.html'); await page.getByText('1 signed up, 0 paid, 1 not finished.').waitFor();
+  await next('Mark paid'); await page.getByText('1 signed up, 1 paid').waitFor(); await shot('7-organiser');
+  for (const p of ['terms', 'privacy']) { await page.goto(`${base}${p}.html`); await shot(p); }
+  assert.deepEqual(problems, []);
+  console.log('all browser checks passed');
+} finally { await browser.close(); server.close(); }

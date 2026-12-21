@@ -1,0 +1,97 @@
+-- Access rules: every check raises on failure, so a clean exit means all passed.
+\set ON_ERROR_STOP on
+create schema t; grant usage on schema t to anon, authenticated;
+create function t.login(e text) returns void language plpgsql security definer as $$
+begin perform set_config('request.jwt.claim.sub', coalesce((select id::text from auth.users where email = e), ''), false); end $$;
+create function t.ok(c boolean, label text) returns void language plpgsql as $$
+begin if c is distinct from true then raise exception 'FAIL: %', label; end if; raise notice 'ok   %', label; end $$;
+create function t.fails(q text, want text, label text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then
+    if sqlerrm like '%' || want || '%' then raise notice 'ok   %', label; return; end if;
+    raise exception 'FAIL: % (got: %)', label, sqlerrm;
+  end;
+  raise exception 'FAIL: % (was allowed)', label;
+end $$;
+create function t.full_answers() returns jsonb language sql as $$
+  select '{"recharging":"alone","pace":"mix","values":"honesty","conflict":"cool_off","fun":"explore","care":"time","future":"settled","home":"relaxed","kids":"open","smoking":"never","drugs":"never","nightlife":"often","intent":"long_term"}'::jsonb $$;
+grant execute on all functions in schema t to anon, authenticated;
+insert into auth.users (email) values ('a@x'), ('b@x'), ('org@x'), ('banned@x');
+insert into public.organisers select id from auth.users where email = 'org@x';
+insert into public.bans (email) values ('banned@x');
+
+set role anon;
+select t.login(null);
+select t.fails('select * from public.profiles', 'permission denied', 'anon cannot read profiles');
+select t.fails('select * from public.tickets', 'permission denied', 'anon cannot read tickets');
+select t.fails('select public.complete_signup()', 'permission denied', 'anon cannot sign up');
+select t.fails('select * from public.organiser_guests()', 'permission denied', 'anon cannot list guests');
+select t.ok((select count(*) = 0 from storage.objects), 'anon sees no selfies');
+
+set role authenticated;
+select t.login('a@x');
+select t.fails($$insert into public.profiles (user_id, answers) values (auth.uid(), t.full_answers())$$, 'consent_before_answers', 'no answers without consent');
+select t.fails($$insert into storage.objects (bucket_id, name) values ('selfies', auth.uid() || '/selfie.jpg')$$, 'row-level security', 'no selfie before terms');
+insert into public.profiles (user_id, terms_accepted_at, terms_version, matching_consent_at) values (auth.uid(), '2000-01-01', 'v1', '2000-01-01');
+select t.ok((select terms_accepted_at > now() - interval '1 min' and matching_consent_at > now() - interval '1 min' from public.profiles), 'server sets consent times');
+select t.fails('update public.profiles set age = 17', 'age_check', 'under 18 refused');
+select t.fails('update public.profiles set age_min = 40, age_max = 30', 'age_range_order', 'age range order');
+select t.fails($$update public.profiles set answers = '{"kids":"maybe"}'$$, 'answers_check', 'unknown answer refused');
+select t.fails($$update public.profiles set answers = '{"kids":null}'$$, 'answers_check', 'null answer refused');
+update public.profiles set answers = t.full_answers();
+select t.fails($$update public.profiles set strikes = '{"recharging":"alone"}'$$, 'strikes_ok', 'cannot strike own answer');
+select t.fails($$update public.profiles set strikes = '{"kids":"no"}'$$, 'strikes_ok', 'no strike on kids');
+select t.fails($$update public.profiles set strikes = '{"pace":["planned","spontaneous"]}'$$, 'strikes_ok', 'only one strike per question');
+update public.profiles set strikes = '{"recharging":"group"}';
+select t.fails('select public.complete_signup()', 'profile_incomplete', 'incomplete profile refused');
+update public.profiles set first_name = 'A', age = 30, gender = 'woman', open_to = '{man,non_binary}', age_min = 28, age_max = 40;
+select t.fails('select public.complete_signup()', 'profile_incomplete', 'missing selfie refused');
+insert into storage.objects (bucket_id, name) values ('selfies', auth.uid() || '/selfie.jpg');
+select t.ok((select price_cents = 2500 and tier = 'early' and status = 'reserved' from public.complete_signup()), 'early bird price');
+select public.complete_signup();
+select t.ok((select count(*) = 1 from public.tickets), 'second submit keeps one ticket');
+select t.fails($$update public.tickets set status = 'paid'$$, 'permission denied', 'guest cannot mark paid');
+select t.fails($$insert into public.organisers values (auth.uid())$$, 'permission denied', 'guest cannot become organiser');
+select t.fails('select * from public.organiser_guests()', 'organisers_only', 'guest cannot list guests');
+select t.fails('select public.delete_account()', 'selfie_still_stored', 'delete waits for the selfie');
+
+select t.login('b@x');
+select t.ok((select count(*) = 0 from public.profiles), 'guest cannot read another profile');
+select t.ok((select count(*) = 0 from public.tickets), 'guest cannot read another ticket');
+select t.ok((select count(*) = 0 from storage.objects), 'guest cannot read another selfie');
+with u as (update public.profiles set first_name = 'hacked' returning 1) select t.ok((select count(*) = 0 from u), 'guest cannot change another profile');
+select t.fails($$insert into public.profiles (user_id) select gen_random_uuid()$$, 'row-level security', 'cannot create a profile for someone else');
+insert into public.profiles (user_id, terms_accepted_at, matching_consent_at) values (auth.uid(), now(), now());
+select t.fails($$insert into storage.objects (bucket_id, name) values ('selfies', 'someone/selfie.jpg')$$, 'row-level security', 'cannot upload into another folder');
+select t.fails($$update public.profiles set user_id = gen_random_uuid()$$, 'row-level security', 'cannot hand over a profile');
+
+select t.login('org@x');
+select t.ok((select count(*) = 2 from public.organiser_guests()), 'organiser lists guests');
+select t.ok((select count(*) = 1 from storage.objects), 'organiser can see selfies');
+select t.ok((select count(*) = 0 from public.profiles), 'organiser cannot browse raw profiles');
+select public.organiser_set_paid((select ticket_id from public.organiser_guests() where status = 'reserved'), true);
+select t.ok((select count(*) = 1 from public.organiser_guests() where status = 'paid'), 'organiser marks paid');
+
+-- 40 early places, then full price
+reset role;
+insert into auth.users (email) select 'g' || i || '@x' from generate_series(1, 41) i;
+insert into public.profiles (user_id, first_name, age, gender, open_to, age_min, age_max, answers, terms_accepted_at, matching_consent_at)
+  select id, 'G', 30, 'man', '{woman}', 25, 40, t.full_answers(), now(), now() from auth.users where email like 'g%' or email = 'banned@x';
+insert into storage.objects (bucket_id, name) select 'selfies', id || '/selfie.jpg' from auth.users where email like 'g%' or email = 'banned@x';
+do $$ begin for i in 1..41 loop perform t.login('g' || i || '@x'); perform public.complete_signup(); end loop; end $$;
+select t.ok((select count(*) filter (where tier = 'early') = 40 and count(*) filter (where price_cents = 3000) = 2 from public.tickets), 'exactly 40 early, rest full price');
+
+set role authenticated;
+select t.login('banned@x');
+select t.fails('select public.complete_signup()', 'not_allowed', 'banned email refused');
+
+select t.login('g1@x');
+update public.profiles set matching_consent_at = null;
+select t.ok((select answers = '{}' and open_to = '{}' and (select count(*) = 0 from public.tickets) from public.profiles), 'withdrawing consent wipes answers and reservation');
+
+select t.login('a@x');
+delete from storage.objects;
+select public.delete_account();
+reset role;
+select t.ok(not exists (select 1 from auth.users where email = 'a@x') and (select count(*) = 1 from public.tickets where user_id is null and status = 'paid'), 'delete removes the person, keeps the anonymous payment record');
+select t.ok((select count(*) = 42 from storage.objects), 'delete touched only own selfie');
