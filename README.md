@@ -22,7 +22,15 @@ Sign-up site, Phase 1. Static pages on GitHub Pages, data in Supabase (Frankfurt
 
 The privacy text promises deletion after 24 months without a login. That is not automated yet; it needs a scheduled job before the first accounts reach that age.
 
+## Matching (built, not connected to the site or the guest data yet)
+
+- `matching/rules.js`: who can't be paired, how much each question counts, first matches, the one re-match.
+- `matching/pairing.js`: finds the best set of pairs for the whole crowd.
+- To run on a server function with the secret key, so answers never reach an organiser's browser.
+
 ## Tests
+
+- `node tests/matching.mjs`: matching rules, and pairing checked against every possible outcome on small crowds.
 
 - `tests/run-db.sh`: access rules, on a throwaway local Postgres.
 - `node tests/browser.mjs`: full sign-up on a phone-sized screen, with a stand-in for Supabase (needs `playwright-core`).
