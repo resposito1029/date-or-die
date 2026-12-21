@@ -245,7 +245,7 @@
             flip.querySelectorAll('input').forEach((i) => { i.checked = picked.includes(i.value); });
           }));
         flip.append(
-          h('h2', { id: 'flip-label' }, 'Fine in a partner'),
+          h('h2', { id: 'flip-label' }, 'In a partner'),
           h('p', { class: 'hint', id: 'flip-hint' }, 'Select any dealbreakers'),
           h('div', { class: 'options dealbreakers', role: 'group', 'aria-labelledby': 'flip-label flip-hint' }, boxes));
       };
