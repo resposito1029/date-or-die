@@ -8,9 +8,10 @@
   const must = ({ data, error }) => { if (error) throw error; return data; };
   const user = async () => (await sb.auth.getSession()).data.session?.user ?? null;
   const selfiePath = (id) => `${id}/selfie.jpg`;
-  const signedUrl = async (id) => {
-    const { data } = await sb.storage.from('selfies').createSignedUrl(selfiePath(id), 300);
-    return data?.signedUrl ?? null;
+  // The photo itself, held in memory. A signed link would expire while someone is still answering.
+  const selfie = async (id) => {
+    const { data } = await sb.storage.from('selfies').download(selfiePath(id), { cacheNonce: String(Date.now()) });
+    return data ? URL.createObjectURL(data) : null;
   };
 
   window.DOD_API = {
@@ -31,7 +32,7 @@
         sb.from('profiles').select('*').eq('user_id', u.id).maybeSingle().then(must),
         sb.from('tickets').select('tier, price_cents, status, created_at, paid_at')
           .order('created_at', { ascending: false }).limit(1).then(must),
-        signedUrl(u.id),
+        selfie(u.id),
       ]);
       return { email: u.email, profile, ticket: tickets[0] ?? null, selfieUrl };
     },
@@ -47,7 +48,7 @@
       must(await sb.storage.from('selfies').upload(selfiePath(u.id), blob, {
         contentType: 'image/jpeg', upsert: true, cacheControl: '0',
       }));
-      return signedUrl(u.id);
+      return URL.createObjectURL(blob);
     },
     async completeSignup() { return must(await sb.rpc('complete_signup')); },
     async deleteAccount() {
@@ -59,6 +60,6 @@
 
     async organiserGuests() { return must(await sb.rpc('organiser_guests')); },
     async organiserSetPaid(ticket, paid) { must(await sb.rpc('organiser_set_paid', { ticket, paid })); },
-    organiserSelfie: signedUrl,
+    organiserSelfie: selfie,
   };
 })();

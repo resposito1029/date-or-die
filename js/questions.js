@@ -14,7 +14,7 @@ window.DOD_QUESTIONS = [
     write_first: 'Write or think it through first, then bring it up' } },
   { id: 'fun', topic: 'Fun', text: 'What do you often do for fun?', options: {
     go_out: 'Go out with people', make_things: 'Make or build things', stay_in: 'Stay in and relax', explore: 'Explore new places' } },
-  { id: 'care', topic: 'Care', text: 'How do you show care?', options: {
+  { id: 'care', topic: 'Care', text: 'How do you typically show affection?', options: {
     words: 'Words', time: 'Time together', touch: 'Physical affection', helping: 'Helping out', gifts: 'Gifts' } },
   { id: 'future', topic: 'Future', text: 'In five years, what do you want?', options: {
     settled: 'Settled with a partner', career: 'Building a career', moving: 'Traveling or moving', not_sure: 'Not sure yet' } },

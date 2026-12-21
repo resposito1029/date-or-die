@@ -189,26 +189,37 @@
     selfie() {
       if (!consentDone()) return redirect('/consent');
       let blob = null;
-      const preview = h('img', { class: 'selfie', alt: 'Your selfie', src: me.selfieUrl ?? '', hidden: !me.selfieUrl });
-      const pickLabel = h('span', {}, me.selfieUrl ? 'Choose another' : 'Add a selfie');
+      const photo = h('img', { class: 'selfie', alt: 'Your selfie', src: me.selfieUrl ?? '', hidden: !me.selfieUrl });
+      const video = h('video', { class: 'selfie live', muted: true, playsInline: true, autoplay: true, hidden: true });
       const problem = h('p', { class: 'error', role: 'alert' });
-      const input = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', onchange: async () => {
-        if (!input.files[0]) return;
-        problem.textContent = '';
+      const button = h('button', { type: 'button', class: 'secondary' }, me.selfieUrl ? 'Retake selfie' : 'Open camera');
+      let live = false;
+      button.addEventListener('click', async () => {
+        button.form.querySelectorAll('.error').forEach((e) => { e.textContent = ''; });
+        button.disabled = true;
         try {
-          blob = await shrink(input.files[0]);
-          preview.src = URL.createObjectURL(blob);
-          preview.hidden = false;
-          pickLabel.textContent = 'Choose another';
-        } catch { problem.textContent = 'We can’t read that photo. Try a JPG or take a new one.'; }
-      } });
-      return screen('Add a selfie',
+          if (live) {
+            blob = await snap(video);
+            photo.src = URL.createObjectURL(blob);
+            stopCamera();
+          } else {
+            await startCamera(video);
+          }
+          live = !live;
+          video.hidden = !live;
+          photo.hidden = live;
+          button.textContent = live ? 'Take selfie' : 'Retake selfie';
+        } catch (err) { problem.textContent = cameraProblem(err); }
+        button.disabled = false;
+      });
+      return screen('Take a selfie',
         'Only organisers see this, to check it’s you at the door. Never shown to other guests, never posted. Saved to your profile for future nights.',
         form(me.ticket ? 'Save' : 'Continue', async () => {
-          if (!blob && !me.selfieUrl) return 'Add a selfie to continue.';
+          if (live) return 'Press “Take selfie” first.';
+          if (!blob && !me.selfieUrl) return 'Take a selfie to continue.';
           if (blob) me.selfieUrl = await api.uploadSelfie(blob);
           go(nextStep());
-        }, preview, h('label', { class: 'secondary' }, input, pickLabel), problem));
+        }, video, photo, button, problem));
     },
 
     q(n) {
@@ -221,25 +232,22 @@
       const returning = firstOpenQuestion() < 0; // editing: go back to the overview
       const flip = h('div', { class: 'flip' });
 
+      // Dealbreakers keep the order they were picked in. Picking the last open option frees the first pick.
       const drawFlip = () => {
         flip.replaceChildren();
         if (q.noFlipSide || !answers[q.id]) return;
+        const boxes = Object.entries(q.options).map(([k, v]) =>
+          choice('checkbox', 'dealbreaker', k, v, strikes[q.id]?.includes(k), (e) => {
+            let picked = (strikes[q.id] ?? []).filter((x) => x !== k);
+            if (e.target.checked) picked.push(k);
+            if (picked.length === Object.keys(q.options).length) picked = picked.slice(1);
+            if (picked.length) strikes[q.id] = picked; else delete strikes[q.id];
+            flip.querySelectorAll('input').forEach((i) => { i.checked = picked.includes(i.value); });
+          }));
         flip.append(
           h('h2', { id: 'flip-label' }, 'Fine in a partner'),
-          h('p', { class: 'hint' }, 'Strike out one if you need to.'),
-          h('div', { class: 'chips', role: 'group', 'aria-labelledby': 'flip-label' },
-            Object.entries(q.options).map(([k, v]) => {
-              const own = answers[q.id] === k;
-              const struck = strikes[q.id] === k;
-              return h('button', {
-                type: 'button', disabled: own, class: struck ? 'chip struck' : 'chip',
-                'aria-pressed': String(!struck),
-                onclick: () => {
-                  if (struck) delete strikes[q.id]; else strikes[q.id] = k;
-                  drawFlip();
-                },
-              }, v);
-            })));
+          h('p', { class: 'hint', id: 'flip-hint' }, 'Select any dealbreakers'),
+          h('div', { class: 'options dealbreakers', role: 'group', 'aria-labelledby': 'flip-label flip-hint' }, boxes));
       };
       drawFlip();
 
@@ -256,9 +264,9 @@
         },
         h('div', { class: 'options', role: 'radiogroup', 'aria-labelledby': 'question' },
           Object.entries(q.options).map(([k, v]) => choice('radio', 'answer', k, v, answers[q.id] === k, () => {
+            const first = !answers[q.id];
             answers[q.id] = k;
-            if (strikes[q.id] === k) delete strikes[q.id];
-            drawFlip();
+            if (first) drawFlip();
           }))),
         flip),
         returning ? link('/answers', 'Back without saving', 'quiet')
@@ -270,12 +278,12 @@
       const p = profile();
       const row = (path, label, value, struck) => h('li', {}, h('a', { href: toHash(path) },
         h('span', { class: 'label' }, label), h('span', {}, value),
-        struck && h('span', { class: 'struck' }, struck)));
+        struck?.map((s) => h('span', { class: 'struck' }, s))));
       const list = h('ul', { class: 'review' },
         row('/about', 'About you', `${p.first_name}, ${p.age}, ${p.gender === 'self_describe' ? p.gender_text : genders[p.gender]}`),
         row('/about', 'Open to dating', `${p.open_to.map((g) => genders[g]).join(', ')}, ${p.age_min} to ${p.age_max}`),
-        row('/selfie', 'Selfie', 'Added'),
-        questions.map((q, i) => row(`/q/${i + 1}`, q.topic || q.text, q.options[p.answers[q.id]], q.options[p.strikes[q.id]])));
+        row('/selfie', 'Selfie', h('img', { class: 'thumb', src: me.selfieUrl, alt: 'Your selfie' })),
+        questions.map((q, i) => row(`/q/${i + 1}`, q.topic || q.text, q.options[p.answers[q.id]], p.strikes[q.id]?.map((k) => q.options[k]))));
       return screen('Your answers', 'Tap a line to change it.', list,
         me.ticket ? link('/me', 'Back to my account', 'primary')
           : form('Finish sign-up', async () => { me.ticket = await api.completeSignup(); go('/me'); }));
@@ -291,6 +299,7 @@
         try { await fn(); } catch (err) { status.textContent = explain(err); }
       };
       return h('div', { class: 'screen' },
+        me.selfieUrl && h('img', { class: 'thumb', src: me.selfieUrl, alt: 'Your selfie' }),
         h('h1', {}, p.first_name ? `Hello, ${p.first_name}` : 'My account'),
         h('p', { class: 'hint' }, me.email),
         t ? h('section', { class: 'ticket' },
@@ -306,7 +315,7 @@
           : link(nextStep(), 'Finish sign-up', 'primary'),
         h('nav', { class: 'menu', 'aria-label': 'Account' },
           firstOpenQuestion() < 0 && link('/answers', 'Change my answers'),
-          me.selfieUrl && link('/selfie', 'Change my selfie'),
+          me.selfieUrl && link('/selfie', 'Retake my selfie'),
           me.profile && h('button', { type: 'button', onclick: attempt(async () => {
             await save({ news_opt_in_at: p.news_opt_in_at ? null : new Date().toISOString() });
             render();
@@ -353,12 +362,31 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  // Redrawing to a small JPEG also strips the location and camera data phones hide in photos.
-  const shrink = async (file) => {
-    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
-    const canvas = h('canvas', { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  // Live camera only: there is no file picker, so an old or borrowed photo can't be chosen.
+  let camera = null;
+  const stopCamera = () => { camera?.getTracks().forEach((t) => t.stop()); camera = null; };
+  const startCamera = async (video) => {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera access');
+    const page = location.hash;
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } },
+    });
+    if (location.hash !== page) { stream.getTracks().forEach((t) => t.stop()); return; } // left while the browser was asking
+    camera = stream;
+    video.srcObject = stream;
+    await video.play();
+  };
+  const cameraProblem = (err) => {
+    if (err.name === 'NotAllowedError') return 'We need your camera for this. Allow it in your browser settings, then try again.';
+    if (err.name === 'NotFoundError') return 'No camera found. Open dateordie.org on your phone and log in with the same email.';
+    if (err.name === 'NotReadableError') return 'Another app is using your camera. Close it, then try again.';
+    return 'The camera won’t open here. If you came from Instagram or another app, open dateordie.org in Safari or Chrome.';
+  };
+  const snap = (video) => {
+    if (!video.videoWidth) throw new Error('camera not ready');
+    const scale = Math.min(1, 1000 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = h('canvas', { width: Math.round(video.videoWidth * scale), height: Math.round(video.videoHeight * scale) });
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
     return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/jpeg', 0.85));
   };
 
@@ -368,6 +396,7 @@
     const known = Object.hasOwn(screens, name) ? name : '';
     if (!me && !open.has(known)) return redirect('/login');
     if (me && known === 'login') return redirect(nextStep());
+    stopCamera();
     const view = screens[known](arg);
     if (!view) return;
     main.replaceChildren(view);

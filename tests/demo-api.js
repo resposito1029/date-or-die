@@ -1,4 +1,4 @@
-// In-memory stand-in for js/api.js, for the clickable preview and browser tests. Nothing is stored or sent.
+// In-memory stand-in for js/api.js, for the browser tests. Nothing is stored or sent.
 (() => {
   let me = null, selfie = null, ticket = null, profile = null;
   const url = (b) => (b ? URL.createObjectURL(b) : null);

@@ -26,4 +26,3 @@ The privacy text promises deletion after 24 months without a login. That is not 
 
 - `tests/run-db.sh`: access rules, on a throwaway local Postgres.
 - `node tests/browser.mjs`: full sign-up on a phone-sized screen, with a stand-in for Supabase (needs `playwright-core`).
-- `node tests/build-preview.mjs out.html`: one-file clickable demo.

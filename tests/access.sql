@@ -39,10 +39,13 @@ select t.fails('update public.profiles set age_min = 40, age_max = 30', 'age_ran
 select t.fails($$update public.profiles set answers = '{"kids":"maybe"}'$$, 'answers_check', 'unknown answer refused');
 select t.fails($$update public.profiles set answers = '{"kids":null}'$$, 'answers_check', 'null answer refused');
 update public.profiles set answers = t.full_answers();
-select t.fails($$update public.profiles set strikes = '{"recharging":"alone"}'$$, 'strikes_ok', 'cannot strike own answer');
-select t.fails($$update public.profiles set strikes = '{"kids":"no"}'$$, 'strikes_ok', 'no strike on kids');
-select t.fails($$update public.profiles set strikes = '{"pace":["planned","spontaneous"]}'$$, 'strikes_ok', 'only one strike per question');
-update public.profiles set strikes = '{"recharging":"group"}';
+update public.profiles set strikes = '{"recharging":["alone","group"]}';
+select t.ok((select strikes -> 'recharging' = '["alone","group"]' from public.profiles), 'several dealbreakers, own answer included');
+select t.fails($$update public.profiles set strikes = '{"pace":["spontaneous","planned","mix"]}'$$, 'strikes_ok', 'one option must stay open');
+select t.fails($$update public.profiles set strikes = '{"kids":["no"]}'$$, 'strikes_ok', 'no dealbreakers on kids');
+select t.fails($$update public.profiles set strikes = '{"pace":["planned","planned"]}'$$, 'strikes_ok', 'no repeats');
+select t.fails($$update public.profiles set strikes = '{"pace":["nonsense"]}'$$, 'strikes_ok', 'unknown dealbreaker refused');
+select t.fails($$update public.profiles set strikes = '{"pace":"mix"}'$$, 'strikes_ok', 'dealbreakers must be a list');
 select t.fails('select public.complete_signup()', 'profile_incomplete', 'incomplete profile refused');
 update public.profiles set first_name = 'A', age = 30, gender = 'woman', open_to = '{man,non_binary}', age_min = 28, age_max = 40;
 select t.fails('select public.complete_signup()', 'profile_incomplete', 'missing selfie refused');

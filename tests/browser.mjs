@@ -14,7 +14,7 @@ const server = createServer((req, res) => {
   res.writeHead(200, { 'content-type': types[f.split('.').pop()] ?? 'text/plain' }).end(readFileSync(root + f));
 }).listen(0);
 const base = `http://localhost:${server.address().port}/`;
-const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const page = await browser.newPage({ viewport: { width: 375, height: 740 }, deviceScaleFactor: 2 });
 page.setDefaultTimeout(5000);
 const problems = [];
@@ -50,30 +50,33 @@ try {
   await page.getByLabel('Min').fill('28'); await page.getByLabel('Max').fill('38');
   await page.evaluate(() => scrollTo(0, 0)); await shot('3-about'); await next('Continue');
 
-  await h1('Add a selfie'); await next('Continue'); await page.getByText('Add a selfie to continue.').waitFor();
-  const png = await page.screenshot(); // any image will do
-  await page.locator('input[type=file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: png });
-  await page.getByAltText('Your selfie').waitFor(); await next('Continue');
+  await h1('Take a selfie'); await next('Continue'); await page.getByText('Take a selfie to continue.').waitFor();
+  assert.equal(await page.locator('input[type=file]').count(), 0, 'no uploads');
+  await next('Open camera'); await page.locator('video').waitFor(); await next('Continue'); await page.getByText('first.').waitFor();
+  await next('Take selfie'); await page.getByAltText('Your selfie').waitFor();
+  assert.equal(await page.locator('video').isVisible(), false); await shot('3b-selfie'); await next('Continue');
 
   const questions = await page.evaluate(() => window.DOD_QUESTIONS);
   assert.equal(questions.length, 13);
   for (const [i, q] of questions.entries()) {
     await h1(q.text);
-    const [first, second] = Object.values(q.options);
+    const options = Object.values(q.options);
     if (i === 0) { await next('Next'); await page.getByText('Pick one answer.').waitFor(); }
-    await page.getByRole('radio', { name: first, exact: true }).check({ force: true });
-    const chips = page.locator('.chip');
-    assert.equal(await chips.count(), q.noFlipSide ? 0 : Object.keys(q.options).length, q.id);
+    await page.getByRole('radio', { name: options[0], exact: true }).check({ force: true });
+    const boxes = page.locator('.dealbreakers input');
+    const picked = () => boxes.evaluateAll((all) => all.map((b) => b.checked));
+    assert.equal(await boxes.count(), q.noFlipSide ? 0 : options.length, q.id);
     if (!q.noFlipSide) {
-      assert.ok(await chips.nth(0).isDisabled(), 'own answer greyed');
-      await chips.nth(2).click(); await chips.nth(1).click();
-      assert.equal(await page.locator('.chip.struck').count(), 1, 'one strike only');
-      if (i === 0) { // switching to the struck answer clears the strike
-        await page.getByRole('radio', { name: second, exact: true }).check({ force: true });
-        assert.equal(await page.locator('.chip.struck').count(), 0);
-        await page.getByRole('radio', { name: first, exact: true }).check({ force: true }); await chips.nth(1).click();
+      assert.ok(!(await picked()).includes(true), 'nothing picked at first');
+      await boxes.nth(1).check({ force: true }); await boxes.nth(0).check({ force: true }); // own answer allowed
+      if (i === 0) { // picking everything frees the first pick, here option 2
+        for (let n = 2; n < options.length; n++) await boxes.nth(n).click({ force: true });
+        assert.deepEqual(await picked(), options.map((_, n) => n !== 1));
+        for (let n = 2; n < options.length; n++) await boxes.nth(n).uncheck({ force: true });
+        await page.getByRole('radio', { name: options[1], exact: true }).check({ force: true }); // changing the answer keeps dealbreakers
+        assert.deepEqual(await picked(), options.map((_, n) => n === 0));
       }
-      if (i === 3) await shot('4-question');
+      if (i === 5) await shot('4-question');
     }
     await next('Next');
   }
