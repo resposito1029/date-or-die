@@ -14,7 +14,7 @@ Sign-up site, Phase 1. Static pages on GitHub Pages, data in Supabase (Frankfurt
 ## Before launch
 
 1. Apply `supabase/migrations/` to the Supabase project.
-2. Supabase, Authentication: set Site URL and redirect URL to the live domain, connect an email provider (custom SMTP), and add `{{ .Token }}` next to `{{ .ConfirmationURL }}` in both the "Magic link" and "Confirm signup" templates, so emails carry the code and the link.
+2. Supabase, Authentication: set Site URL and redirect URL to `https://dateordie.org`, connect an email provider (custom SMTP), and add `{{ .Token }}` next to `{{ .ConfirmationURL }}` in both the "Magic link" and "Confirm signup" templates, so emails carry the code and the link.
 3. Bobby logs in once, then add the organiser: `insert into organisers select id from auth.users where email = '...';`. Guest list: `/organiser.html`.
 4. Paste both payment links in `js/config.js`. Payments are ticked off by hand in the guest list.
 5. Lawyer review. Fill the `[placeholders]` in the legal pages, remove the draft notes, set a new `termsVersion`.
