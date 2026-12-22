@@ -3,7 +3,7 @@
   const main = document.querySelector('main');
   const shown = (g) => (g.gender === 'self_describe' ? g.gender_text || 'Self-describe' : genders[g.gender] ?? '');
   const wants = (g) => g.open_to.map((x) => genders[x]).join(', ');
-  const state = (g) => (g.status ? `${g.status === 'paid' ? 'Paid' : 'Unpaid'} ${euros(g.price_cents)}` : 'Not finished');
+  const state = (g) => (g.status ? (g.status === 'paid' ? `Paid ${euros(g.price_cents)}` : 'Unpaid') : 'Not finished');
 
   // A leading = + - @ would run as a formula in Excel or Sheets.
   const cell = (v) => `"${String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;

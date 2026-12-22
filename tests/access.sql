@@ -57,7 +57,8 @@ select t.fails('select public.complete_signup()', 'profile_incomplete', 'incompl
 update public.profiles set first_name = 'A', age = 30, gender = 'woman', open_to = '{man,non_binary}', age_min = 28, age_max = 40;
 select t.fails('select public.complete_signup()', 'profile_incomplete', 'missing selfie refused');
 insert into storage.objects (bucket_id, name) values ('selfies', auth.uid() || '/selfie.jpg');
-select t.ok((select price_cents = 2500 and tier = 'early' and status = 'reserved' from public.complete_signup()), 'early bird price');
+select t.ok((select price_cents is null and status = 'reserved' from public.complete_signup()), 'no price before paying');
+select t.ok((select tier = 'early' and price_cents = 2500 from public.my_price()), 'early price shown while places last');
 select public.complete_signup();
 select t.ok((select count(*) = 1 from public.tickets), 'second submit keeps one ticket');
 select t.fails($$update public.tickets set status = 'paid'$$, 'permission denied', 'guest cannot mark paid');
@@ -68,6 +69,7 @@ select t.fails('select public.delete_account()', 'selfie_still_stored', 'delete 
 select t.login('b@x');
 select t.ok((select count(*) = 0 from public.profiles), 'guest cannot read another profile');
 select t.ok((select count(*) = 0 from public.tickets), 'guest cannot read another ticket');
+select t.ok((select count(*) = 0 from public.my_price()), 'no price without a place');
 select t.ok((select count(*) = 0 from storage.objects), 'guest cannot read another selfie');
 with u as (update public.profiles set first_name = 'hacked' returning 1) select t.ok((select count(*) = 0 from u), 'guest cannot change another profile');
 select t.fails($$insert into public.profiles (user_id) select gen_random_uuid()$$, 'row-level security', 'cannot create a profile for someone else');
@@ -80,16 +82,27 @@ select t.ok((select count(*) = 2 from public.organiser_guests()), 'organiser lis
 select t.ok((select count(*) = 1 from storage.objects), 'organiser can see selfies');
 select t.ok((select count(*) = 0 from public.profiles), 'organiser cannot browse raw profiles');
 select public.organiser_set_paid((select ticket_id from public.organiser_guests() where status = 'reserved'), true);
-select t.ok((select count(*) = 1 from public.organiser_guests() where status = 'paid'), 'organiser marks paid');
+select t.ok((select count(*) = 1 from public.organiser_guests() where status = 'paid' and price_cents = 2500), 'organiser marks paid, early price');
+select public.organiser_set_paid((select ticket_id from public.organiser_guests() where status = 'paid'), false);
+select t.ok((select count(*) = 1 from public.organiser_guests() where status = 'reserved' and price_cents is null), 'undo clears the price');
+select public.organiser_set_paid((select ticket_id from public.organiser_guests() where status = 'reserved'), true);
 
--- 40 early places, then full price
+-- 40 early places by payment, then full price
 reset role;
 insert into auth.users (email) select 'g' || i || '@x' from generate_series(1, 41) i;
 insert into public.profiles (user_id, first_name, age, gender, open_to, age_min, age_max, answers, terms_accepted_at, matching_consent_at)
   select id, 'G', 30, 'man', '{woman}', 25, 40, t.full_answers(), now(), now() from auth.users where email like 'g%' or email = 'banned@x';
 insert into storage.objects (bucket_id, name) select 'selfies', id || '/selfie.jpg' from auth.users where email like 'g%' or email = 'banned@x';
 do $$ begin for i in 1..41 loop perform t.login('g' || i || '@x'); perform public.complete_signup(); end loop; end $$;
-select t.ok((select count(*) filter (where tier = 'early') = 40 and count(*) filter (where price_cents = 3000) = 2 from public.tickets), 'exactly 40 early, rest full price');
+select t.ok((select count(*) = 41 from public.tickets where status = 'reserved' and tier is null), 'signing up holds no price');
+select t.login('org@x');
+select public.organiser_set_paid(k.id, true) from (select t.id from public.tickets t join auth.users u on u.id = t.user_id
+  where u.email like 'g%' and u.email <> 'g1@x') k;
+select t.ok((select count(*) filter (where tier = 'early' and price_cents = 2500) = 40 and count(*) filter (where tier = 'full' and price_cents = 3000) = 1 from public.tickets), 'exactly 40 early by payment, rest full price');
+select public.organiser_set_paid((select id from public.tickets where tier = 'early' and user_id is not null limit 1), true);
+select t.ok((select count(*) = 40 from public.tickets where tier = 'early'), 'marking paid twice changes nothing');
+select t.login('g1@x');
+select t.ok((select tier = 'full' and price_cents = 3000 from public.my_price()), 'full price shown once early places are gone');
 
 set role authenticated;
 select t.login('banned@x');

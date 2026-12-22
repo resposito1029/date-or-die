@@ -14,6 +14,9 @@
     return data ? URL.createObjectURL(data) : null;
   };
 
+  // What an unpaid guest would pay right now: early bird goes to the first who pay.
+  const myPrice = async () => must(await sb.rpc('my_price').maybeSingle());
+
   window.DOD_API = {
     async sendCode(email) {
       must(await sb.auth.signInWithOtp({
@@ -28,13 +31,14 @@
     async loadMe() {
       const u = await user();
       if (!u) return null;
-      const [profile, tickets, selfieUrl] = await Promise.all([
+      const [profile, tickets, price, selfieUrl] = await Promise.all([
         sb.from('profiles').select('*').eq('user_id', u.id).maybeSingle().then(must),
         sb.from('tickets').select('tier, price_cents, status, created_at, paid_at')
           .order('created_at', { ascending: false }).limit(1).then(must),
+        myPrice(),
         selfie(u.id),
       ]);
-      return { email: u.email, profile, ticket: tickets[0] ?? null, selfieUrl };
+      return { email: u.email, profile, ticket: tickets[0] ?? null, price, selfieUrl };
     },
     async saveProfile(patch, exists) {
       const u = await user();
@@ -50,7 +54,10 @@
       }));
       return URL.createObjectURL(blob);
     },
-    async completeSignup() { return must(await sb.rpc('complete_signup')); },
+    async completeSignup() {
+      const ticket = must(await sb.rpc('complete_signup'));
+      return { ticket, price: await myPrice() };
+    },
     async deleteAccount() {
       const u = await user();
       must(await sb.storage.from('selfies').remove([selfiePath(u.id)]));
