@@ -10,6 +10,10 @@
   const profile = () => me?.profile ?? {};
 
   // ---- what is still missing, in the order we ask for it
+  // Under 22s and over 22s are never matched; 22-year-olds can go either way.
+  // Also enforced in the database (age_groups).
+  const ageRule = 'We never match under 22s with over 22s. If you’re 22, you can match with either.';
+  const ageGroup = (a) => [a > 22 ? 22 : 18, a < 22 ? 22 : 99];
   const consentDone = () => !!(profile().terms_accepted_at && profile().matching_consent_at);
   const aboutDone = () => {
     const p = profile();
@@ -171,6 +175,8 @@
           if (gender === 'self_describe' && !gender_text) return 'Describe your gender in your own words.';
           if (!open_to.length) return 'Pick at least one under “Open to dating”.';
           if (!(lo >= 18 && hi <= 99 && lo <= hi)) return 'Check your preferred age range: 18 or older, lowest first.';
+          const [from, to] = ageGroup(a);
+          if (lo < from || hi > to) return `Your age range can go from ${from} to ${to}. ${ageRule}`;
           await save({ first_name, age: a, gender, gender_text, open_to, age_min: lo, age_max: hi });
           go(nextStep());
         },
@@ -183,7 +189,8 @@
         h('fieldset', {}, h('legend', {}, 'Open to dating'),
           Object.entries(genders).map(([k, v]) => choice('checkbox', 'open_to', k, v, p.open_to?.includes(k)))),
         h('fieldset', { class: 'range' }, h('legend', {}, 'Preferred age range'),
-          field('Min', number('age_min', p.age_min)), field('Max', number('age_max', p.age_max)))));
+          field('Min', number('age_min', p.age_min)), field('Max', number('age_max', p.age_max)),
+          h('p', { class: 'hint' }, ageRule))));
     },
 
     selfie() {
