@@ -1,7 +1,7 @@
 (() => {
   const { DOD_API: api, DOD_CONFIG: cfg, DOD_QUESTIONS: questions, DOD_GENDERS: genders, h, euros } = window;
   const main = document.querySelector('main');
-  let me = null; // { email, profile, ticket, selfieUrl } once logged in
+  let me = null; // { email, profile, ticket, price, selfieUrl } once logged in
   let loginEmail = '';
 
   const toHash = (path) => '#' + path.slice(1).replace('/', '-'); // '/q/3' becomes '#q-3'
@@ -106,7 +106,7 @@
           h('p', { class: 'body' }, 'You get a last shot, a dance floor, and a room full of other dead people.')),
         h('section', {},
           h('h2', {}, 'Tickets'),
-          h('p', { class: 'body' }, 'Early bird €25 for the first 40 sign-ups, then €30. Non-refundable. 18+. Amsterdam, date to be announced.'),
+          h('p', { class: 'body' }, 'Early bird €25 for the first 40 to pay, then €30. Non-refundable. 18+. Amsterdam, date to be announced.'),
           !me && link('/login', 'Sign up', 'primary')));
     },
 
@@ -293,13 +293,14 @@
         questions.map((q, i) => row(`/q/${i + 1}`, q.topic || q.text, q.options[p.answers[q.id]], p.strikes[q.id]?.map((k) => q.options[k]))));
       return screen('Your answers', 'Tap a line to change it.', list,
         me.ticket ? link('/me', 'Back to my account', 'primary')
-          : form('Finish sign-up', async () => { me.ticket = await api.completeSignup(); go('/me'); }));
+          : form('Finish sign-up', async () => { Object.assign(me, await api.completeSignup()); go('/me'); }));
     },
 
     me() {
       const t = me.ticket;
       const p = profile();
-      const pay = t && cfg.paymentLinks[t.tier];
+      const price = t?.status === 'paid' ? t : me.price;
+      const pay = price && cfg.paymentLinks[price.tier];
       const status = h('p', { class: 'hint', role: 'status' });
       const attempt = (fn) => async () => {
         status.textContent = '';
@@ -310,12 +311,12 @@
         h('h1', {}, p.first_name ? `Hello, ${p.first_name}` : 'My account'),
         h('p', { class: 'hint' }, me.email),
         t ? h('section', { class: 'ticket' },
-          h('p', { class: 'price' }, euros(t.price_cents)),
+          h('p', { class: 'price' }, euros(price.price_cents)),
           t.status === 'paid'
             ? h('p', {}, 'Paid. You’re in. We’ll email you the date and details.')
             : [
-              h('p', {}, t.tier === 'early' ? 'Early bird price, held for you.' : 'Your place is held.'),
-              pay ? h('a', { class: 'primary', href: pay, rel: 'noopener' }, `Pay ${euros(t.price_cents)}`)
+              h('p', {}, price.tier === 'early' ? 'Early bird, for the first 40 to pay. After that it’s €30.' : 'The early bird places are gone.'),
+              pay ? h('a', { class: 'primary', href: pay, rel: 'noopener' }, `Pay ${euros(price.price_cents)}`)
                 : h('p', { class: 'hint' }, 'Payment opens soon. We’ll email you.'),
               h('p', { class: 'hint' }, 'Non-refundable.'),
             ])

@@ -95,10 +95,10 @@ try {
   await page.goto(base + '#me'); await h1('Your email');
 
   await page.addInitScript(() => { window.DEMO_GUESTS = [
-    { user_id: '1', ticket_id: 't1', email: 'a@example.com', first_name: '=Sam', age: 31, gender: 'woman', open_to: ['man', 'non_binary'], age_min: 28, age_max: 38, price_cents: 2500, status: 'reserved' },
+    { user_id: '1', ticket_id: 't1', email: 'a@example.com', first_name: '=Sam', age: 31, gender: 'woman', open_to: ['man', 'non_binary'], age_min: 28, age_max: 38, price_cents: null, status: 'reserved' },
     { user_id: '2', email: 'b@example.com', open_to: [] }]; });
   await page.goto(base + 'organiser.html'); await page.getByText('1 signed up, 0 paid, 1 not finished.').waitFor();
-  await next('Mark paid'); await page.getByText('1 signed up, 1 paid').waitFor(); await shot('7-organiser');
+  await next('Mark paid'); await page.getByText('1 signed up, 1 paid').waitFor(); await page.getByText('Paid €25').waitFor(); await shot('7-organiser');
   for (const p of ['terms', 'privacy']) { await page.goto(`${base}${p}.html`); await shot(p); }
   assert.deepEqual(problems, []);
   console.log('all browser checks passed');
