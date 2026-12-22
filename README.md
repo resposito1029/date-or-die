@@ -11,6 +11,8 @@ Sign-up site, Phase 1. Static pages on GitHub Pages, data in Supabase (Frankfurt
 | Prices, early bird places, open/close sign-ups | `nights` table in Supabase |
 | Bans | `bans` table (lowercase email) |
 
+To pass a ticket to a friend: once the friend has signed up, press "Undo paid" for the first guest, then "Mark paid" for the friend.
+
 ## Before launch
 
 1. Apply `supabase/migrations/` to the Supabase project.
