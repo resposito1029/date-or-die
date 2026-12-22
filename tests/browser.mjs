@@ -47,6 +47,10 @@ try {
   await page.getByRole('checkbox', { name: 'Woman' }).check({ force: true }); await page.getByRole('checkbox', { name: 'Man', exact: true }).check({ force: true });
   await page.getByLabel('Min').fill('40'); await page.getByLabel('Max').fill('28');
   await next('Continue'); await page.getByText('lowest first').waitFor();
+  await page.getByLabel('Min').fill('21'); await page.getByLabel('Max').fill('38');
+  await next('Continue'); await page.getByText('can go from 22 to 99').waitFor();
+  await page.getByLabel('Your age').fill('21'); await next('Continue'); await page.getByText('can go from 18 to 22').waitFor();
+  await page.getByLabel('Your age').fill('31');
   await page.getByLabel('Min').fill('28'); await page.getByLabel('Max').fill('38');
   await page.evaluate(() => scrollTo(0, 0)); await shot('3-about'); await next('Continue');
 

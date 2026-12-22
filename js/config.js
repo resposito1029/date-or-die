@@ -6,5 +6,5 @@ window.DOD_CONFIG = {
   // Paste the two payment links here once the provider is chosen. Empty = "Payment opens soon".
   paymentLinks: { early: '', full: '' },
   // Change this whenever the terms or privacy text change.
-  termsVersion: 'draft-2026-12-21',
+  termsVersion: 'draft-2026-12-22',
 };
