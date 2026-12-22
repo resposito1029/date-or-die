@@ -33,6 +33,9 @@ const TOTAL_WEIGHT = Object.values(WEIGHTS).reduce((a, b) => a + b, 0);
 const accepts = (a, b) =>
   a.open_to.includes(b.gender) && b.age >= a.age_min && b.age <= a.age_max;
 
+// Under 22s and over 22s never meet, whatever ranges they typed; 22 goes with either.
+const ageGroupsClash = (a, b) => Math.min(a.age, b.age) < 22 && Math.max(a.age, b.age) > 22;
+
 const strikesOut = (a, b) =>
   Object.keys(WEIGHTS).some((q) => a.strikes[q]?.includes(b.answers[q]));
 
@@ -41,7 +44,7 @@ const hardBlocked = (a, b) =>
     (a.answers[q] === x && b.answers[q] === y) || (a.answers[q] === y && b.answers[q] === x)));
 
 export function compatible(a, b) {
-  return a.id !== b.id && accepts(a, b) && accepts(b, a)
+  return a.id !== b.id && accepts(a, b) && accepts(b, a) && !ageGroupsClash(a, b)
     && !hardBlocked(a, b) && !strikesOut(a, b) && !strikesOut(b, a);
 }
 
