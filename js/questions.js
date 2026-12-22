@@ -1,5 +1,6 @@
 // Wording is Bobby's to change freely: edit the text, keep the key in front of it.
 // Keys are what the database stores (private.answer_options), so saved answers survive a rewrite.
+// Only questions marked dealbreakers: true ask what to rule out in a partner (also enforced in private.strikes_valid).
 window.DOD_QUESTIONS = [
   { id: 'recharging', topic: 'Recharging', text: 'How do you recharge after a long day?', options: {
     alone: 'Alone', one_or_two: 'With one or two close people', group: 'With a group', depends: 'Depends on the day' } },
@@ -23,17 +24,17 @@ window.DOD_QUESTIONS = [
     weekly_tidy: 'Tidy once a week, lived-in between',
     own_way: 'Organized in my own way, even if it looks busy',
     relaxed: 'Relaxed, and I clean when it starts to bother me' } },
-  { id: 'kids', topic: 'Kids', text: 'Do you want children?', noFlipSide: true, options: {
+  { id: 'kids', topic: 'Kids', text: 'Do you want children?', options: {
     yes: 'Yes', open: 'Open to it', no: 'No',
     have_no_more: "Already have, and don't want more", have_open: 'Already have, and open to more' } },
-  { id: 'smoking', topic: '', text: 'Smoking (cigarettes, vaping)', options: {
+  { id: 'smoking', topic: '', text: 'Smoking (cigarettes, vaping)', dealbreakers: true, options: {
     never: 'Never', occasionally: 'Occasionally', regularly: 'Regularly' } },
-  { id: 'drugs', topic: '', text: 'Drugs (recreational, including weed)', options: {
+  { id: 'drugs', topic: '', text: 'Drugs (recreational, including weed)', dealbreakers: true, options: {
     never: 'Never', occasionally: 'Occasionally, socially', regularly: 'Regularly' } },
-  { id: 'nightlife', topic: 'Alcohol and nightlife', text: 'How do you like your nights?', options: {
+  { id: 'nightlife', topic: 'Alcohol and nightlife', text: 'How do you like your nights?', dealbreakers: true, options: {
     rarely: 'Rarely drink or go out', now_and_then: 'A drink or two, out now and then',
     often: 'Out often, drinking socially', most_weekends: 'Out most weekends, late nights' } },
-  { id: 'intent', topic: 'Relationship intent', text: 'What are you looking for?', noFlipSide: true, options: {
+  { id: 'intent', topic: 'Relationship intent', text: 'What are you looking for?', options: {
     long_term: 'Something long-term', open_long_term: 'Open to long-term if it feels right',
     see_where: 'Dating, see where it goes', monogamy_for_now: 'Monogamy for now, no long-term plan' } },
 ];
