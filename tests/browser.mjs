@@ -58,6 +58,7 @@ try {
 
   const questions = await page.evaluate(() => window.DOD_QUESTIONS);
   assert.equal(questions.length, 13);
+  assert.deepEqual(questions.filter((q) => q.dealbreakers).map((q) => q.id), ['smoking', 'drugs', 'nightlife']);
   for (const [i, q] of questions.entries()) {
     await h1(q.text);
     const options = Object.values(q.options);
@@ -65,18 +66,18 @@ try {
     await page.getByRole('radio', { name: options[0], exact: true }).check({ force: true });
     const boxes = page.locator('.dealbreakers input');
     const picked = () => boxes.evaluateAll((all) => all.map((b) => b.checked));
-    assert.equal(await boxes.count(), q.noFlipSide ? 0 : options.length, q.id);
-    if (!q.noFlipSide) {
+    assert.equal(await boxes.count(), q.dealbreakers ? options.length : 0, q.id);
+    if (q.dealbreakers) {
       assert.ok(!(await picked()).includes(true), 'nothing picked at first');
       await boxes.nth(1).check({ force: true }); await boxes.nth(0).check({ force: true }); // own answer allowed
-      if (i === 0) { // picking everything frees the first pick, here option 2
+      if (q.id === 'nightlife') { // picking everything frees the first pick, here option 2
         for (let n = 2; n < options.length; n++) await boxes.nth(n).click({ force: true });
         assert.deepEqual(await picked(), options.map((_, n) => n !== 1));
         for (let n = 2; n < options.length; n++) await boxes.nth(n).uncheck({ force: true });
         await page.getByRole('radio', { name: options[1], exact: true }).check({ force: true }); // changing the answer keeps dealbreakers
         assert.deepEqual(await picked(), options.map((_, n) => n === 0));
       }
-      if (i === 5) await shot('4-question');
+      if (q.id === 'nightlife') await shot('4-question');
     }
     await next('Next');
   }

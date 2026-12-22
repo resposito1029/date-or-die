@@ -235,7 +235,7 @@
       // Dealbreakers keep the order they were picked in. Picking the last open option frees the first pick.
       const drawFlip = () => {
         flip.replaceChildren();
-        if (q.noFlipSide || !answers[q.id]) return;
+        if (!q.dealbreakers || !answers[q.id]) return;
         const boxes = Object.entries(q.options).map(([k, v]) =>
           choice('checkbox', 'dealbreaker', k, v, strikes[q.id]?.includes(k), (e) => {
             let picked = (strikes[q.id] ?? []).filter((x) => x !== k);
