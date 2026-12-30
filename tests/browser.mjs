@@ -91,6 +91,9 @@ try {
   await h1('Hello, Sam'); await page.getByText('€25', { exact: true }).waitFor(); await shot('6-account');
   await page.getByRole('link', { name: 'Withdraw matching consent' }).click(); await next('Withdraw and erase');
   await h1('Hello, Sam'); assert.equal(await page.getByText('€25').count(), 0);
+  await page.goto(base + '#consent'); // consent is asked afresh
+  assert.equal(await page.getByRole('checkbox').nth(1).isChecked(), false, 'withdrawn consent starts unticked');
+  await page.goto(base + '#me'); await h1('Hello, Sam');
   await page.getByRole('link', { name: 'Delete my account' }).click(); await next('Delete everything'); await h1('You’re gone');
   await page.goto(base + '#me'); await h1('Your email');
 

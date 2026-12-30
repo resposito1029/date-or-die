@@ -14,7 +14,9 @@
   // Also enforced in the database (age_groups).
   const ageRule = 'We never match under 22s with over 22s. If you’re 22, you can match with either.';
   const ageGroup = (a) => [a > 22 ? 22 : 18, a < 22 ? 22 : 99];
-  const consentDone = () => !!(profile().terms_accepted_at && profile().matching_consent_at);
+  // New texts ask everyone again: consent only counts for the wording that was shown.
+  const currentTexts = () => profile().terms_version === cfg.termsVersion;
+  const consentDone = () => !!(currentTexts() && profile().terms_accepted_at && profile().matching_consent_at);
   const aboutDone = () => {
     const p = profile();
     return !!(p.first_name && p.age && p.gender && (p.gender !== 'self_describe' || p.gender_text)
@@ -106,7 +108,7 @@
           h('p', { class: 'body' }, 'You get a last shot, a dance floor, and a room full of other dead people.')),
         h('section', {},
           h('h2', {}, 'Tickets'),
-          h('p', { class: 'body' }, 'Early bird €25 for the first 40 to pay, then €30. Non-refundable. 18+. Amsterdam, date to be announced.'),
+          h('p', { class: 'body' }, 'Early bird €25 for the first 40 to pay, then €30. 18+. ', cfg.nightDate ? `Amsterdam, ${cfg.nightDate}.` : 'Amsterdam, date to be announced.', ' No refund if you change your mind, but we refund you if we cancel or move the date.'),
           !me && link('/login', 'Sign up', 'primary')));
     },
 
@@ -148,10 +150,10 @@
           });
           go(nextStep());
         },
-        checkbox('terms', !!p.terms_accepted_at, 'I’m 18+, the details I give are true, and I agree to the ',
-          h('a', { href: 'terms.html', target: '_blank' }, 'Event terms'), ' and ',
+        checkbox('terms', currentTexts() && !!p.terms_accepted_at, 'I’m 18+, the details I give are true, and I agree to the ',
+          h('a', { href: 'terms.html', target: '_blank' }, 'Event terms'), '. I’ve read the ',
           h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy text'), '.'),
-        checkbox('matching', !!p.matching_consent_at, 'I agree that my answers, including who I’m open to dating, are used to match me.'),
+        checkbox('matching', currentTexts() && !!p.matching_consent_at, 'I give Rites Studio explicit consent to use my gender, who I’m open to dating (which can reveal my sexual orientation) and my answers, including those on drugs, smoking and alcohol, to match me at Date or Die. I can withdraw this at any time in My account.'),
         checkbox('news', !!p.news_opt_in_at, 'Email me about future Date or Die nights. (Optional)')));
     },
 
@@ -313,12 +315,13 @@
         t ? h('section', { class: 'ticket' },
           h('p', { class: 'price' }, euros(price.price_cents)),
           t.status === 'paid'
-            ? h('p', {}, 'Paid. You’re in. We’ll email you the date and details.')
+            ? h('p', {}, 'Paid. You’re in. We’ll email you the details.')
             : [
               h('p', {}, price.tier === 'early' ? 'Early bird, for the first 40 to pay. After that it’s €30.' : 'The early bird places are gone.'),
               pay ? h('a', { class: 'primary', href: pay, rel: 'noopener' }, `Pay ${euros(price.price_cents)}`)
                 : h('p', { class: 'hint' }, 'Payment opens soon. We’ll email you.'),
-              h('p', { class: 'hint' }, 'Non-refundable.'),
+              h('p', { class: 'hint' }, cfg.nightDate ? `For ${cfg.nightDate}. ` : '', 'No refund if you change your mind. See the ',
+                h('a', { href: 'terms.html', target: '_blank' }, 'Event terms'), '.'),
             ])
           : link(nextStep(), 'Finish sign-up', 'primary'),
         h('nav', { class: 'menu', 'aria-label': 'Account' },
@@ -337,9 +340,10 @@
 
     withdraw() {
       return screen('Withdraw matching consent',
-        'We erase your 13 answers and who you’re open to dating. Without them we can’t match you, and an unpaid place is released. Your account stays.',
+        'We erase your gender, your 13 answers and who you’re open to dating. Without them we can’t match you, and an unpaid place is released. Your account stays.',
+        me.ticket?.status === 'paid' && h('p', { class: 'warning' }, 'You have a paid ticket. Until 48 hours before the night you can choose a full refund, or come for the party only. For a refund, email ', privacyMail(), '.'),
         form('Withdraw and erase', async () => {
-          await save({ matching_consent_at: null });
+          await save({ matching_consent_at: null, gender: null, gender_text: null });
           me = await api.loadMe();
           go('/me');
         }), link('/me', 'Keep everything', 'quiet'));
@@ -348,7 +352,7 @@
     delete() {
       const paid = me.ticket?.status === 'paid';
       return screen('Delete my account', 'Removes your profile, answers and selfie. This can’t be undone.',
-        paid && h('p', { class: 'warning' }, 'You have a paid ticket. Deleting gives up your place, without a refund.'),
+        paid && h('p', { class: 'warning' }, 'You have a paid ticket. Deleting gives up your place. Want a refund? Email ', privacyMail(), ' first, at least 48 hours before the night.'),
         form('Delete everything', async () => { await api.deleteAccount(); me = null; go('/deleted'); }),
         link('/me', 'Keep my account', 'quiet'));
     },
@@ -360,6 +364,7 @@
 
   const screen = (title, intro, ...body) =>
     h('div', { class: 'screen' }, h('h1', {}, title), intro && h('p', { class: 'intro' }, intro), ...body);
+  const privacyMail = () => h('a', { href: 'mailto:privacy@dateordie.org' }, 'privacy@dateordie.org');
   const redirect = (path) => { location.replace(toHash(path)); return null; };
 
   const download = () => {
