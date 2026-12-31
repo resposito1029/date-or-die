@@ -122,3 +122,5 @@ thead th { color: var(--grey); font-weight: 500; }
 @media (min-width: 640px) {
   .landing .primary, .landing .quiet { align-self: flex-start; }
 }
+
+.points { padding-left: 20px; max-width: 60ch; display: flex; flex-direction: column; gap: 10px; }
