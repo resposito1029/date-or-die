@@ -9,6 +9,5 @@ trap 'as "$bin/pg_ctl" -D "$dir/d" -m immediate stop >/dev/null; rm -rf "$dir"' 
 as "$bin/initdb" -D "$dir/d" -U postgres -A trust >/dev/null
 as "$bin/pg_ctl" -D "$dir/d" -o "-k $dir -h ''" -l "$dir/log" -w start >/dev/null
 for f in tests/local_stub.sql supabase/migrations/*.sql tests/access.sql; do
-  psql -q -h "$dir" -U postgres -v ON_ERROR_STOP=1 -f "$f" 2>&1 | grep -E 'ok  |ERROR|FAIL' || true
-  [ "${PIPESTATUS[0]}" = 0 ] || exit 1
+  psql -q -h "$dir" -U postgres -v ON_ERROR_STOP=1 -f "$f" 2>&1 | { grep -E 'ok  |ERROR|FAIL' || true; }
 done

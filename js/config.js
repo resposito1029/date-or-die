@@ -6,7 +6,7 @@ window.DOD_CONFIG = {
   // Paste the two payment links here once the provider is chosen. Empty = "Payment opens soon".
   paymentLinks: { early: '', full: '' },
   // Change this whenever the terms or privacy text change.
-  termsVersion: '2026-12-31',
+  termsVersion: '2026-12-31b',
   // Shown on the front page and beside the pay button. Fill in before selling tickets: no-refund only holds for a set date.
   nightDate: '',
   // Time range only, for example '16:00 to 20:00'. The exact schedule goes out by email in the week of the event.

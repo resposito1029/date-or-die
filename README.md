@@ -10,6 +10,10 @@ Sign-up site, Phase 1. Static pages on GitHub Pages, data in Supabase (Frankfurt
 | Legal text | `privacy.html`, `terms.html` |
 | Prices, early bird places, open/close sign-ups | `nights` table in Supabase |
 | Bans | `bans` table (lowercase email) |
+| Door check-in | `/checkin.html`, for organisers and door staff |
+| Door staff | `door_staff` table, see below |
+
+Door staff log in on the site once with their own email. Then: `insert into door_staff select id, '2027-02-15 00:00+01' from auth.users where email = '...';`. Their access ends at that time. They see name, age, selfie, ticket status and photo answer, no emails or answers.
 
 To pass a ticket to a friend: once the friend has signed up, press "Undo paid" for the first guest, then "Mark paid" for the friend.
 

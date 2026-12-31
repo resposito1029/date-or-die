@@ -68,5 +68,8 @@
     async organiserGuests() { return must(await sb.rpc('organiser_guests')); },
     async organiserSetPaid(ticket, paid) { must(await sb.rpc('organiser_set_paid', { ticket, paid })); },
     organiserSelfie: selfie,
+
+    async doorGuests() { return must(await sb.rpc('door_guests')); },
+    async doorCheckIn(ticket, photos) { must(await sb.rpc('door_check_in', { ticket, photos })); },
   };
 })();

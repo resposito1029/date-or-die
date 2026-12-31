@@ -18,6 +18,10 @@
     async deleteAccount() { me = profile = ticket = selfie = null; },
     async organiserGuests() { return window.DEMO_GUESTS ?? []; },
     async organiserSetPaid(id, paid) { Object.assign(window.DEMO_GUESTS.find((g) => g.ticket_id === id), paid ? { status: 'paid', price_cents: 2500 } : { status: 'reserved', price_cents: null }); },
-    async organiserSelfie() { return null; },
+    async organiserSelfie(id) { return window.DEMO_SELFIES?.[id] ?? null; },
+    async doorGuests() { if (!window.DEMO_DOOR) throw new Error('door_only'); return structuredClone(window.DEMO_DOOR); },
+    async doorCheckIn(id, photos) {
+      Object.assign(window.DEMO_DOOR.find((g) => g.ticket_id === id), { photo_ok: photos, checked_in_at: photos === null ? null : '2027-02-14T16:05:00Z' });
+    },
   };
 })();

@@ -87,6 +87,43 @@ select public.organiser_set_paid((select ticket_id from public.organiser_guests(
 select t.ok((select count(*) = 1 from public.organiser_guests() where status = 'reserved' and price_cents is null), 'undo clears the price');
 select public.organiser_set_paid((select ticket_id from public.organiser_guests() where status = 'reserved'), true);
 
+-- Check-in: a@x has paid, b@x works the door
+reset role;
+create function t.a_ticket() returns uuid language sql security definer as $$ select t.id from public.tickets t join auth.users u on u.id = t.user_id where u.email = 'a@x' $$;
+set role authenticated;
+select t.login('b@x');
+select t.fails('select * from public.door_guests()', 'door_only', 'guest cannot open check-in');
+select t.fails('select public.door_check_in(t.a_ticket(), true)', 'door_only', 'guest cannot check anyone in');
+select t.fails('insert into public.door_staff values (auth.uid(), now())', 'permission denied', 'guest cannot become door staff');
+reset role;
+insert into public.door_staff select id, now() + interval '1 day' from auth.users where email = 'b@x';
+set role authenticated;
+select t.ok((select count(*) = 1 and bool_and(paid and email is null and not for_organiser) from public.door_guests()), 'door sees guests without emails');
+select t.ok((select count(*) = 1 from storage.objects), 'door sees the selfie of a paid guest');
+select t.fails('select * from public.organiser_guests()', 'organisers_only', 'door cannot open the full guest list');
+select t.ok((select count(*) = 0 from public.profiles where user_id <> auth.uid()), 'door cannot read answers');
+select public.door_check_in(t.a_ticket(), false);
+select t.ok((select checked_in_at is not null and photo_ok = false from public.door_guests()), 'check-in stores a no to photos');
+select public.door_check_in(t.a_ticket(), true);
+select t.ok((select photo_ok from public.door_guests()), 'photo answer can change');
+select public.door_check_in(t.a_ticket(), null);
+select t.ok((select checked_in_at is null and photo_ok is null from public.door_guests()), 'check-in can be undone');
+select t.login('org@x');
+select t.ok((select email = 'a@x' and for_organiser from public.door_guests()), 'organiser sees emails at check-in');
+select public.organiser_set_paid(t.a_ticket(), false);
+select t.fails('select public.door_check_in(t.a_ticket(), true)', 'no_paid_ticket', 'unpaid guest cannot be checked in');
+select t.login('b@x');
+select t.ok((select count(*) = 0 from storage.objects), 'door cannot see selfies of unpaid guests');
+select t.login('org@x');
+select public.organiser_set_paid(t.a_ticket(), true);
+reset role;
+update public.door_staff set until = now() - interval '1 minute';
+set role authenticated;
+select t.login('b@x');
+select t.fails('select * from public.door_guests()', 'door_only', 'door access ends on time');
+select t.ok((select count(*) = 0 from storage.objects), 'selfies close when door access ends');
+select t.login('org@x');
+
 -- 40 early places by payment, then full price
 reset role;
 insert into auth.users (email) select 'g' || i || '@x' from generate_series(1, 41) i;

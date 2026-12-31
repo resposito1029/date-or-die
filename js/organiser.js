@@ -35,6 +35,7 @@
     main.replaceChildren(h('div', { class: 'screen wide' },
       h('h1', {}, 'Guests'),
       h('p', { class: 'intro' }, `${done.length} signed up, ${done.filter((g) => g.status === 'paid').length} paid, ${guests.length - done.length} not finished.`),
+      h('a', { class: 'secondary', href: 'checkin.html' }, 'Open check-in'),
       h('h2', {}, 'Pool sizes'), pools(guests),
       h('h2', {}, 'Everyone'), error,
       h('div', { class: 'scroll' }, h('table', {},
