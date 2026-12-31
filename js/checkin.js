@@ -54,7 +54,7 @@
       h('div', { class: 'answers' }, button('Photos OK', 'primary', () => save(g, true)), button('No photos', 'secondary', () => save(g, false)))],
     g.checked_in_at && [
       h('p', { class: 'hint' }, `In at ${time(g.checked_in_at)}`),
-      h('p', { class: g.photo_ok ? 'yes' : 'no' }, g.photo_ok ? 'Photos OK. Give them the photo mark.' : 'No photos. No mark.'),
+      h('p', { class: g.photo_ok ? 'yes' : 'no' }, g.photo_ok ? 'Photos OK. Give them the photo lanyard.' : 'No photos. No lanyard.'),
       h('div', { class: 'actions' }, button(g.photo_ok ? 'Change to no photos' : 'Change to photos OK', null, () => save(g, !g.photo_ok)),
         button('Undo check-in', null, () => save(g, null)))]));
 

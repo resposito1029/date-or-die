@@ -124,9 +124,9 @@ try {
   assert.equal(await cards.count(), 5); await page.getByText('0 of 4 paid guests are in.').waitFor();
   const search = page.getByRole('searchbox');
   await search.fill('jose'); assert.equal(await cards.count(), 1, 'search ignores accents');
-  await next('Photos OK'); await page.getByText('Photos OK. Give them the photo mark.').waitFor();
+  await next('Photos OK'); await page.getByText('Photos OK. Give them the photo lanyard.').waitFor();
   await search.fill('sam'); assert.equal(await cards.count(), 2);
-  await cards.nth(0).getByRole('button', { name: 'No photos' }).click(); await page.getByText('No photos. No mark.').waitFor();
+  await cards.nth(0).getByRole('button', { name: 'No photos' }).click(); await page.getByText('No photos. No lanyard.').waitFor();
   await search.fill('tess'); await page.getByText('Not paid. Call Bobby.').waitFor();
   assert.equal(await cards.getByRole('button').count(), 0, 'unpaid guests have no check-in buttons');
   await search.fill('zzz'); await page.getByText('Nobody found.').waitFor(); await search.fill('');
