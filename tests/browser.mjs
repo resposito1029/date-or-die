@@ -28,6 +28,14 @@ const shot = async (n) => {
 };
 
 try {
+  // With the date filled in, the date and the button both fit on the first phone screen.
+  await page.route('**/js/config.js', async (r) => {
+    const body = readFileSync(root + '/js/config.js', 'utf8');
+    await r.fulfill({ contentType: 'text/javascript', body: body + "\nDOD_CONFIG.nightDate = '14 February 2027'; DOD_CONFIG.nightHours = '17:00 to 21:00';" });
+  });
+  await page.goto(base); await page.evaluate(() => document.fonts.ready); await page.getByText('Starts 17:00').waitFor(); await shot('0-landing-date');
+  for (const x of ['.when', '.hero .primary']) assert.ok(await page.locator(x).evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), `${x} is below the fold`);
+  await page.unroute('**/js/config.js'); await page.goto('about:blank');
   await page.goto(base); await h1('Date or Die'); await page.evaluate(() => document.fonts.ready); await shot('1-landing');
   await page.goto(base + '#me'); await h1('Your email'); // not logged in
   await next('Send me a code'); await page.getByText('Enter your email address.').waitFor();

@@ -9,6 +9,6 @@ window.DOD_CONFIG = {
   termsVersion: '2026-12-31',
   // Shown on the front page and beside the pay button. Fill in before selling tickets: no-refund only holds for a set date.
   nightDate: '',
-  // Time range only, for example '16:00 to 20:00'. The exact schedule goes out by email in the week of the event.
+  // Time range only, for example '16:00 to 20:00'. The front page shows the start in big text. The exact schedule goes out by email in the week of the event.
   nightHours: '',
 };
