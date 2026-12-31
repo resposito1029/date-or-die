@@ -252,7 +252,7 @@
         button.disabled = false;
       });
       return screen('Take a selfie',
-        'Only organisers see this, to check it’s you at the door. Never shown to other guests, never posted. Saved to your profile for future nights.',
+        'Only organisers and door staff see this, to check it’s you at the door. Never shown to other guests, never posted. Saved to your profile for future nights.',
         form(me.ticket ? 'Save' : 'Continue', async () => {
           if (live) return 'Press “Take selfie” first.';
           if (!blob && !me.selfieUrl) return 'Take a selfie to continue.';
