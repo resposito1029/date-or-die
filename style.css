@@ -147,3 +147,36 @@ thead th { color: var(--grey); font-weight: 500; }
 .list p { flex: 1 1 260px; }
 .list button { padding: 10px 20px; }
 .list button:disabled { opacity: .4; cursor: default; }
+
+/* ---- the night */
+.me { font-size: 15px; color: var(--grey); }
+.me strong { font: 500 28px/1 var(--serif); color: var(--off-white); }
+.clock { font: 500 56px/1 var(--serif); color: var(--accent); font-variant-numeric: tabular-nums; }
+.prompt { background: var(--raised); padding: 20px; display: flex; flex-direction: column; gap: 18px; font: 500 24px/1.25 var(--serif); }
+.numbers { list-style: none; border-top: 1px solid var(--rule); }
+.numbers li { display: grid; grid-template-columns: 1fr 76px 76px; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.num { font: 500 40px/1 var(--serif); font-variant-numeric: tabular-nums; opacity: var(--fade, 1); }
+.nope .num { opacity: .4; text-decoration: line-through; }
+.say-yes, .say-no { border: 1px solid var(--rule); padding: 13px 4px; }
+.say-yes[aria-pressed=true] { background: var(--off-white); color: var(--black); font-weight: 600; }
+.say-no[aria-pressed=true] { border-color: var(--danger); color: var(--danger); }
+.qr { width: min(100%, 320px); align-self: center; image-rendering: pixelated; }
+.scores { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; text-align: center; }
+textarea { background: var(--black); color: inherit; border: 1px solid var(--rule); padding: 14px; font: inherit; width: 100%; border-radius: 0; resize: vertical; }
+.board { display: flex; flex-direction: column; gap: 14px; }
+.board:empty { display: none; }
+.stage { font: 500 28px/1.1 var(--serif); }
+.out { color: var(--grey); text-decoration: line-through; }
+details { border-top: 1px solid var(--rule); padding-top: 16px; }
+details > * + * { margin-top: 14px; }
+summary { cursor: pointer; color: var(--grey); }
+.hut { min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; padding: 4vh 5vw; text-align: center; }
+.hut .title { font: 400 clamp(56px, 13vh, 180px)/.9 var(--black-letter); }
+.hut .lede { max-width: none; margin: 0; font-size: clamp(24px, 5vh, 56px); }
+.hut .points { font-size: clamp(18px, 3.2vh, 36px); text-align: left; max-width: 34em; }
+.big { font-size: clamp(90px, 26vh, 360px); }
+.viewer { width: 100%; max-height: 50svh; object-fit: cover; background: var(--black); }
+/* Cormorant's 1 looks like a capital I, and guests search by number: numbers are always in Inter. */
+.me strong, .clock, .num { font-family: var(--sans); font-weight: 600; letter-spacing: -.02em; }
+.me strong { font-size: 24px; } .clock { font-size: 46px; } .num { font-size: 32px; } .clock.big { font-size: clamp(90px, 26vh, 360px); }
+.n { font-family: var(--sans); font-weight: 600; font-size: .86em; }

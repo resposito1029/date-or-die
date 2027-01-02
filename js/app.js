@@ -115,17 +115,17 @@
           !me && link('/login', 'Log in', 'quiet')),
         h('section', {},
           h('h2', {}, 'What it is'),
-          h('p', { class: 'body' }, 'You answer a series of questions and we find you 3 potential matches. You can pursue all 3 during the first round but the clock is ticking. Only about the first third of you who hit it off will get to advance to the next round. Dating involves commitment, this game will test your ability to do so.'),
-          h('p', { class: 'body' }, 'If you don’t commit to anyone in the Dating Pool before the cutoff, you “die”, receive your Last Rites (a free shot) and get to party in the Dead Pool, along with the rest of the dead. Who knows, your soulmate might be joining you.'),
+          h('p', { class: 'body' }, 'You answer a series of questions and we rank everyone in the crowd who fits you, strongest match first. You can pursue as many as you like during the first hunt but the clock is ticking, and once half of you have paired up the bell rings early. Dating involves commitment, this game will test your ability to do so.'),
+          h('p', { class: 'body' }, 'If you don’t commit to anyone in the Dating Pool before the cutoff, you get one second chance. After that you “die”, receive your Last Rites (a free shot) and get to party in the Dead Pool, along with the rest of the dead. Who knows, your soulmate might be joining you.'),
           h('p', { class: 'body' }, 'This is speed dating without the formality. We give you just enough time to get that first impression. Throughout the evening, if you’re lucky, you get a chance to continue your date or you can bail and join the party.')),
         h('section', {},
           h('h2', {}, 'How the night works'),
           h('ol', { class: 'steps' },
             ...[
-              ['Arrive', 'We check your ID at the door, verify you are the same person who registered, and give you a wristband and a number. Check-in closes 30 mins after the start of the event so we only match the people who actually show up.'],
-              ['Meet your matches', 'Once check-in closes, we reveal the number of your matches and each one belongs to someone in the crowd. You have half an hour to chat with one or more of your matches. If you both agree to be each other’s date, you head into the temple.'],
-              ['Enter the temple', 'A small, intimate structure in the middle of the garden where you can talk in peace and get out of the cold. At the end of the round, you decide to stay in the temple with your match or leave, killing you both. That’s life, babe. Try again next time.'],
-              ['Survive the courtyard', 'Couples who commit go on two more dates of 15 minutes, with the option to bail at the end of each one. If there’s little chemistry, no one is forced to continue.'],
+              ['Arrive', 'We check your ID at the door, verify you are the same person who registered, and give you a wristband and a number to wear on your front and back. Check-in closes 30 mins after the start of the event so we only match the people who actually show up.'],
+              ['Meet your matches', 'Once check-in closes, your phone shows a ranked list of numbers and each one belongs to someone in the crowd. You have half an hour at most to chat with whoever you like, and you say yes or no in private. If you both say yes, you head into the temple when the bell rings. If not, you get a second, shorter hunt.'],
+              ['Enter the temple', 'A small, intimate structure in the middle of the garden where you can talk in peace and get out of the cold. At the end of the round you split up and each decide alone. One no kills you both. That’s life, babe. Try again next time.'],
+              ['Survive the courtyard', 'Couples who commit go on one last date of 15 minutes, with the option to bail at the end. If there’s little chemistry, no one is forced to continue.'],
               ['Join the party', 'However far you get, you can end the night in the Dead Pool with a DJ, a bar and everyone who died before you.'],
             ].map(([t, d]) => h('li', {}, h('h3', {}, t), h('p', {}, d))))),
         h('section', {},
@@ -146,9 +146,9 @@
           h('h2', {}, 'Questions'),
           h('div', { class: 'steps' },
             ...[
-              ['What if I don’t get a match?', 'You go straight to the party, along with most of the people you came to meet. We do our best to find you a match, but the date is up to you and the other person.'],
+              ['What if I don’t get a match?', 'You go straight to the party, along with most of the people you came to meet. We do our best to find you a match, but the date is up to you and the other person. You can only pay once at least three people on the list fit you. If too many of them don’t show up, we widen your list a little: your age range first, then smoking, drugs and nightlife, then kids. Never the gender you’re open to.'],
               ['Can I come with a friend?', 'Yes, but you each need your own profile and ticket. (If your answers fit, we might match you with each other.)'],
-              ['What do my matches see?', 'Your number, and maybe something you have in common. We never tell them your answers on drugs or who you’re open to dating. Your selfie is only for the organizers and door staff, to check that it’s you.'],
+              ['What do my matches see?', 'Your number on a ranked list. Being on someone’s list does tell them that you’re open to dating them. We never show anyone your answers. Your selfie is only for the organizers and door staff, to check that it’s you.'],
               ['Is there an age limit?', '18 and older, with a valid photo ID. We never match guests under 22 with guests over 22. If you’re 22, you can match with either.'],
               ['What if I’m late?', 'If you arrive after check-in closes, you miss the matching but you can still join the party. There are no refunds for late arrivals.'],
               ['Will there be photos?', 'There may be event photography. We only photograph you so you can be recognized if you said yes when you signed up. You can change your answer at any time in your account.'],
@@ -224,7 +224,7 @@
         checkbox('terms', currentTexts() && !!p.terms_accepted_at, 'I’m 18+, the details I give are true, and I agree to the ',
           h('a', { href: 'terms.html', target: '_blank' }, 'Event terms'), '. I’ve read the ',
           h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy text'), '.'),
-        checkbox('matching', currentTexts() && !!p.matching_consent_at, 'I give Rites Studio explicit consent to use my gender, who I’m open to dating (which can reveal my sexual orientation) and my answers, including those on drugs, smoking and alcohol, to match me at Date or Die. I can withdraw this at any time in My account.'),
+        checkbox('matching', currentTexts() && !!p.matching_consent_at, 'I give Rites Studio explicit consent to use my gender, who I’m open to dating (which can reveal my sexual orientation) and my answers, including those on drugs, smoking and alcohol, to match me at Date or Die. Guests who fit me see my number on their list, which tells them I’m open to dating them. I can withdraw this at any time in My account.'),
         checkbox('news', !!p.news_opt_in_at, 'Email me about future Date or Die nights. (Optional)')));
     },
 
@@ -418,10 +418,11 @@
         t ? h('section', { class: 'ticket' },
           h('p', { class: 'price' }, euros(price.price_cents)),
           t.status === 'paid'
-            ? h('p', {}, 'Paid. You’re in. We’ll email you the details.')
+            ? [h('p', {}, 'Paid. You’re in. We’ll email you the details.'), h('a', { class: 'primary', href: 'night.html' }, 'My ticket for the door')]
             : [
               h('p', {}, price.tier === 'early' ? 'Early bird, for the first 40 to pay. After that it’s €30.' : 'The early bird places are gone.'),
-              pay ? h('a', { class: 'primary', href: pay, rel: 'noopener' }, `Pay ${euros(price.price_cents)}`)
+              !me.fits ? h('p', {}, 'We open payment for you once at least three people on the list fit you. Come back here, this page keeps checking.')
+                : pay ? h('a', { class: 'primary', href: pay, rel: 'noopener' }, `Pay ${euros(price.price_cents)}`)
                 : h('p', { class: 'hint' }, 'Payment opens soon. We’ll email you.'),
               h('p', { class: 'hint' }, cfg.nightDate ? `For ${cfg.nightDate}. ` : '', 'No refund if you change your mind. See the ',
                 h('a', { href: 'terms.html', target: '_blank' }, 'Event terms'), '.'),
@@ -472,9 +473,10 @@
   const privacyMail = () => h('a', { href: 'mailto:privacy@dateordie.org' }, 'privacy@dateordie.org');
   const redirect = (path) => { location.replace(toHash(path)); return null; };
 
-  const download = () => {
+  const download = async () => {
     const { profile: p, ticket, email } = me;
-    const file = new Blob([JSON.stringify({ email, profile: p, ticket }, null, 2)], { type: 'application/json' });
+    const night = await api.myNight().catch(() => null);
+    const file = new Blob([JSON.stringify({ email, profile: p, ticket, night }, null, 2)], { type: 'application/json' });
     const a = h('a', { href: URL.createObjectURL(file), download: 'date-or-die-my-data.json' });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);

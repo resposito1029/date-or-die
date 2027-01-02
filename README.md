@@ -7,6 +7,7 @@ Sign-up site, Phase 1. Static pages on GitHub Pages, data in Supabase (Frankfurt
 | Question and answer wording | `js/questions.js` (keep the keys) |
 | Payment links, terms version | `js/config.js` |
 | Landing copy, screens | `js/app.js` |
+| QR codes | `vendor/qr/`: qrcode-generator 2.0.4 (MIT), jsQR 1.4.0 (Apache 2.0) |
 | Selfie check (one live face, a blink) | `js/face.js`, tool and model in `vendor/face/` (MediaPipe tasks-vision 1.5.0, Apache 2.0) |
 | Legal text | `privacy.html`, `terms.html` |
 | Prices, early bird places, open/close sign-ups | `nights` table in Supabase |
@@ -14,10 +15,22 @@ Sign-up site, Phase 1. Static pages on GitHub Pages, data in Supabase (Frankfurt
 | Bans | `bans` table (lowercase email) |
 | Door check-in | `/checkin.html`, for organisers and door staff |
 | Door staff | `door_staff` table, see below |
+| The night: Bobby's bell, couples, guests without a phone | `/crew.html`, for organisers and the gatekeeper |
+| The guest's ticket and game page | `/night.html` |
+| Screen in the hut | `/screen.html`, on a laptop that is logged in. F = full screen |
+| One prompt per round | `js/prompts.js` |
+| Length of each part of the night | `private.stages` table in Supabase |
 
-Door staff sign up on the site once with their own email. Then: `insert into door_staff select id, '2027-02-15 00:00+01' from auth.users where email = '...';`. Their access ends at that time. They see name, age, selfie, ticket status and photo answer, no emails or answers.
+Door staff sign up on the site once with their own email. Then: `insert into door_staff select id, '2027-02-15 00:00+01' from auth.users where email = '...';`. Their access ends at that time. They see name, age, selfie, number, ticket status and photo answer, no emails or answers. For the gatekeeper, also `update door_staff set gate = true where user_id = ...`, which opens `/crew.html` without the buttons that move the night.
 
 To pass a ticket to a friend: once the friend has signed up, press "Undo paid" for the first guest, then "Mark paid" for the friend.
+
+## The night
+
+- Bobby presses two buttons on `/crew.html`: "Start the intro" and "Open the garden". After that the clock runs by itself. Every open page keeps it running, so leave at least the hut screen open.
+- A hunt ends after 30 (second: 20) minutes, or earlier once half of the most couples it could still make are made: 125 guests can make 62 couples, so 31.
+- Rehearsal: mark friends as paid, check them in, play, then "Clear a rehearsal" on `/crew.html`. That also checks everyone out.
+- Lists, taps and couples are erased 30 days after the night (pg_cron, `erase-old-nights`). Totals and unnamed feedback stay.
 
 ## Before launch
 
@@ -33,4 +46,6 @@ The privacy text promises deletion after 24 months without a login. That is not 
 ## Tests
 
 - `tests/run-db.sh`: access rules, on a throwaway local Postgres.
+- `tests/night.sql` (part of `run-db.sh`): a whole made-up night with 125 guests.
+- `node tests/night.mjs`: the pages of the night.
 - `node tests/browser.mjs`: full sign-up on a phone-sized screen, with a stand-in for Supabase (needs `playwright-core`).

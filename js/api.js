@@ -37,14 +37,15 @@
     async loadMe() {
       const u = await user();
       if (!u) return null;
-      const [profile, tickets, price, selfieUrl] = await Promise.all([
+      const [profile, tickets, price, selfieUrl, fits] = await Promise.all([
         sb.from('profiles').select('*').eq('user_id', u.id).maybeSingle().then(must),
         sb.from('tickets').select('tier, price_cents, status, created_at, paid_at')
           .order('created_at', { ascending: false }).limit(1).then(must),
         myPrice(),
         selfie(u.id),
+        sb.rpc('my_fits').then(must),
       ]);
-      return { email: u.email, profile, ticket: tickets[0] ?? null, price, selfieUrl };
+      return { email: u.email, profile, ticket: tickets[0] ?? null, price, selfieUrl, fits };
     },
     async saveProfile(patch, exists) {
       const u = await user();
@@ -62,7 +63,7 @@
     },
     async completeSignup() {
       const ticket = must(await sb.rpc('complete_signup'));
-      return { ticket, price: await myPrice() };
+      return { ticket, price: await myPrice(), fits: must(await sb.rpc('my_fits')) };
     },
     async deleteAccount() {
       const u = await user();
@@ -76,6 +77,22 @@
     organiserSelfie: selfie,
 
     async doorGuests() { return must(await sb.rpc('door_guests')); },
-    async doorCheckIn(ticket, photos) { must(await sb.rpc('door_check_in', { ticket, photos })); },
+    async doorCheckIn(ticket, photos) { return must(await sb.rpc('door_check_in', { ticket, photos })); },
+
+    async organiserFits() { return must(await sb.rpc('organiser_fits')); },
+    async myNight() { return must(await sb.rpc('my_night')); },
+    async myTap(other, yes) { return must(await sb.rpc('my_tap', { other, yes })); },
+    async myAnswer(yes) { return must(await sb.rpc('my_answer', { yes })); },
+    async myLeave() { return must(await sb.rpc('my_leave')); },
+    async myFeedback(score, words) { return must(await sb.rpc('my_feedback', { score, words })); },
+    async gameBoard() { return must(await sb.rpc('game_board')); },
+    async gameNext(trk, from_stage) { return must(await sb.rpc('game_next', { trk, from_stage })); },
+    async gameMore(trk, minutes) { return must(await sb.rpc('game_more', { trk, minutes })); },
+    async gameReset(word) { return must(await sb.rpc('game_reset', { word })); },
+    async crewGuest(n) { return must(await sb.rpc('crew_guest', { n })); },
+    async crewTap(n, other, yes) { return must(await sb.rpc('crew_tap', { n, other, yes })); },
+    async crewAnswer(n, yes) { return must(await sb.rpc('crew_answer', { n, yes })); },
+    async crewLeave(n) { return must(await sb.rpc('crew_leave', { n })); },
+    async nightClock() { return must(await sb.rpc('night_clock')); },
   };
 })();

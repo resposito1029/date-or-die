@@ -159,12 +159,12 @@ try {
   assert.equal(await cards.count(), 6); await page.getByText('0 of 5 paid guests are in.').waitFor();
   const search = page.getByRole('searchbox');
   await search.fill('jose'); assert.equal(await cards.count(), 1, 'search ignores accents');
-  await next('Photos OK'); await page.getByText('Photos OK. Give them the photo lanyard.').waitFor();
+  await next('Photos OK'); await page.getByText('Number 1', { exact: true }).waitFor(); await page.getByText('Photos OK.', { exact: true }).waitFor();
   await search.fill('sam'); assert.equal(await cards.count(), 2);
-  await cards.nth(0).getByRole('button', { name: 'No photos' }).click(); await page.getByText('No photos. No lanyard.').waitFor();
+  await cards.nth(0).getByRole('button', { name: 'No photos' }).click(); await page.getByText('No photos. Put the coloured clip on the rope.').waitFor();
   await search.fill('tess'); await page.getByText('Not paid. Call Bobby.').waitFor();
   assert.equal(await cards.getByRole('button').count(), 0, 'unpaid guests have no check-in buttons');
-  await search.fill('zoe'); await page.getByText('Photos: no, answered at sign-up.').waitFor(); await next('Check in'); await page.getByText('No photos. No lanyard.').waitFor(); await next('Undo check-in');
+  await search.fill('zoe'); await page.getByText('Photos: no, answered at sign-up.').waitFor(); await next('Check in'); await page.getByText('No photos. Put the coloured clip on the rope.').waitFor(); await next('Undo check-in');
   await search.fill('zzz'); await page.getByText('Nobody found.').waitFor(); await search.fill('');
   await page.getByText('2 of 5 paid guests are in.').waitFor(); await shot('8-checkin');
   await page.getByRole('radio', { name: 'No to photos (1)' }).check({ force: true });

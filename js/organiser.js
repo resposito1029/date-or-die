@@ -44,20 +44,24 @@
   };
 
   const draw = async () => {
-    const guests = await api.organiserGuests();
+    const [guests, counts] = await Promise.all([api.organiserGuests(), api.organiserFits()]);
+    const fits = new Map(counts.map((c) => [c.user_id, c]));
     const error = h('p', { class: 'error', role: 'alert' });
     const done = guests.filter((g) => g.status);
     main.replaceChildren(h('div', { class: 'screen wide' },
       h('h1', {}, 'Guests'),
       h('p', { class: 'intro' }, `${done.length} signed up, ${done.filter((g) => g.status === 'paid').length} paid, ${guests.length - done.length} not finished.`),
       h('a', { class: 'secondary', href: 'checkin.html' }, 'Open check-in'),
+      h('a', { class: 'secondary', href: 'crew.html' }, 'Open the night'),
       h('h2', {}, 'Pool sizes'), pools(guests),
       h('h2', {}, 'Everyone'), error,
+      h('p', { class: 'hint' }, `Fits = people who could date each other, and how many of those have paid. The pay button opens at 3. ${done.filter((g) => g.status === 'paid' && fits.get(g.user_id)?.fits_paid < 3).length} paid guests have fewer than 3 paid fits.`),
       h('div', { class: 'scroll' }, h('table', {},
-        h('thead', {}, h('tr', {}, ['Name', 'Age', 'Gender', 'Open to', 'Email', 'Status', ''].map((t) => h('th', {}, t)))),
+        h('thead', {}, h('tr', {}, ['Name', 'Age', 'Gender', 'Open to', 'Email', 'Status', 'Fits', ''].map((t) => h('th', {}, t)))),
         h('tbody', {}, guests.map((g) => h('tr', {},
           h('td', {}, g.first_name ?? '–'), h('td', {}, String(g.age ?? '')), h('td', {}, shown(g)),
           h('td', {}, g.open_to.length ? `${wants(g)}, ${g.age_min} to ${g.age_max}` : ''), h('td', {}, g.email), h('td', {}, state(g)),
+          h('td', {}, fits.has(g.user_id) ? `${fits.get(g.user_id).fits} (${fits.get(g.user_id).fits_paid} paid)` : ''),
           h('td', { class: 'actions' },
             h('button', { type: 'button', onclick: async (e) => {
               const url = await api.organiserSelfie(g.user_id);
