@@ -20,12 +20,11 @@ language sql immutable set search_path = '' as $$
 $$;
 
 -- How far a's own limits must be widened before b fits: 0 not at all, 1 three years on age,
--- 2 smoking, drugs and nightlife. Null = never: gender, the under-22 rule and what someone is looking for don't move.
+-- 2 smoking, drugs and nightlife. Null = never: gender and what someone is looking for don't move.
 create function private.need(a public.profiles, b public.profiles) returns int
 language sql immutable set search_path = '' as $$
   select case
     when not b.gender = any (a.open_to) then null
-    when least(a.age, b.age) < 22 and greatest(a.age, b.age) > 22 then null
     when (a.answers ->> 'intent', b.answers ->> 'intent') in (('long_term', 'monogamy_for_now'), ('monogamy_for_now', 'long_term')) then null
     when b.age < a.age_min - 3 or b.age > a.age_max + 3 then null
     when exists (select 1 from jsonb_each(a.strikes) s where s.value ? (b.answers ->> s.key)) then 2

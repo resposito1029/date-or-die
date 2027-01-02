@@ -10,7 +10,7 @@ create function t.pick(q text) returns text language sql volatile as $$
 insert into public.profiles (user_id, first_name, age, gender, open_to, age_min, age_max, answers, strikes, terms_accepted_at, matching_consent_at)
   select u.id, upper(left(u.email, 1)) || i, a, g,
     case when random() < .8 then case when g like '%\_man' then array['cis_woman','trans_woman'] else array['cis_man','trans_man'] end when random() < .5 then array['cis_man','trans_man','cis_woman','trans_woman','nb_afab','nb_amab'] else array[g] end,
-    greatest(22, a - 7), a + 8,
+    greatest(18, a - 7), a + 8,
     jsonb_build_object('recharging', t.pick('recharging'), 'pace', t.pick('pace'), 'values', t.pick('values'), 'conflict', t.pick('conflict'), 'fun', t.pick('fun'),
       'care', t.pick('care'), 'future', t.pick('future'), 'home', t.pick('home'), 'kids', t.pick('kids'), 'smoking', t.pick('smoking'),
       'drugs', t.pick('drugs'), 'nightlife', t.pick('nightlife'), 'intent', t.pick('intent')),

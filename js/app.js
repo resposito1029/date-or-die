@@ -10,10 +10,6 @@
   const profile = () => me?.profile ?? {};
 
   // ---- what is still missing, in the order we ask for it
-  // Under 22s and over 22s are never matched; 22-year-olds can go either way.
-  // Also enforced in the database (age_groups).
-  const ageRule = 'We never match under 22s with over 22s. If you’re 22, you can match with either.';
-  const ageGroup = (a) => [a > 22 ? 22 : 18, a < 22 ? 22 : 99];
   // New texts ask everyone again: consent only counts for the wording that was shown.
   const currentTexts = () => profile().terms_version === cfg.termsVersion;
   const consentDone = () => !!(currentTexts() && profile().terms_accepted_at && profile().matching_consent_at);
@@ -149,7 +145,7 @@
               ['What if I don’t get a match?', 'You go straight to the party, along with most of the people you came to meet. We do our best to find you a match, but the date is up to you and the other person. You can only pay once at least three people on the list fit you. If too many of them don’t show up, we widen your list a little: your age range first, then smoking, drugs and nightlife, then kids. Never the gender you’re open to.'],
               ['Can I come with a friend?', 'Yes, but you each need your own profile and ticket. (If your answers fit, we might match you with each other.)'],
               ['What do my matches see?', 'Your number on a ranked list. Being on someone’s list does tell them that you’re open to dating them. We never show anyone your answers. Your selfie is only for the organizers and door staff, to check that it’s you.'],
-              ['Is there an age limit?', '18 and older, with a valid photo ID. We never match guests under 22 with guests over 22. If you’re 22, you can match with either.'],
+              ['Is there an age limit?', '18 and older, with a valid photo ID. You choose the age range you’re open to.'],
               ['What if I’m late?', 'If you arrive after check-in closes, you miss the matching but you can still join the party. There are no refunds for late arrivals.'],
               ['Will there be photos?', 'There may be event photography. We only photograph you so you can be recognized if you said yes when you signed up. You can change your answer at any time in your account.'],
               ['What if it rains?', 'Part of the night is outdoors and it’s February, so dress for cold and rain. We carry on in bad weather, unless it isn’t safe.'],
@@ -244,8 +240,6 @@
           if (!gender) return 'Pick your gender.';
           if (!open_to.length) return 'Pick at least one under “Open to dating”.';
           if (!(lo >= 18 && hi <= 99 && lo <= hi)) return 'Check your preferred age range: 18 or older, lowest first.';
-          const [from, to] = ageGroup(a);
-          if (lo < from || hi > to) return `Your age range can go from ${from} to ${to}. ${ageRule}`;
           await save({ first_name, age: a, gender, open_to, age_min: lo, age_max: hi });
           go(nextStep());
         },
@@ -258,8 +252,7 @@
         h('fieldset', {}, h('legend', {}, 'Open to dating'),
           Object.entries(genders).map(([k, v]) => choice('checkbox', 'open_to', k, v, p.open_to?.includes(k)))),
         h('fieldset', { class: 'range' }, h('legend', {}, 'Preferred age range'),
-          field('Min', number('age_min', p.age_min)), field('Max', number('age_max', p.age_max)),
-          h('p', { class: 'hint' }, ageRule))));
+          field('Min', number('age_min', p.age_min)), field('Max', number('age_max', p.age_max)))));
     },
 
     selfie() {

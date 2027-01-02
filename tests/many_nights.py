@@ -13,7 +13,6 @@ def call(u, sql, *a): login(u); return q(sql, *a)[0][0]
 def legal(a, b, la, lb):  # the rules, written again from Bobby's decisions
     for x, y, l in ((a, b, la), (b, a, lb)):
         if y['g'] not in x['open']: return 'gender'
-        if min(x['age'], y['age']) < 22 < max(x['age'], y['age']): return 'under22'
         w = 3 if l >= 1 else 0
         if not x['lo'] - w <= y['age'] <= x['hi'] + w: return 'age'
         if l < 2 and any(y['ans'][k] in v for k, v in x['strikes'].items()): return 'strike'
@@ -31,8 +30,6 @@ def night(seed):
         if R.random() < S['queer'] or g in NB: op = R.choice([[g], W + M + NB, W + M + NB])
         else: op = M if g in W else W
         age = R.randint(18, 45); lo = max(18, age - R.randint(1, 12)); hi = age + R.randint(1, 12)
-        if age > 22: lo = max(22, lo)   # the form does the same
-        if age < 22: hi = min(22, hi)
         ans = {k: R.choice(v) for k, v in OPT.items()}
         st = {k: R.sample([o for o in OPT[k] if o != ans[k]], R.randint(1, len(OPT[k]) - 2)) for k in ('smoking', 'drugs', 'nightlife') if R.random() < .4}
         P[u] = dict(g=g, open=op, age=age, lo=lo, hi=hi, ans=ans, strikes=st, base=R.gauss(0, .9), looks=R.gauss(0, .9), flaky=R.random() < .05)
