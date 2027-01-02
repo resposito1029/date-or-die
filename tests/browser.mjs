@@ -56,8 +56,8 @@ try {
   await h1('About you');
   await page.getByLabel('First name').fill('Sam'); await page.getByLabel('Your age').fill('17');
   await next('Continue'); await page.getByText('Date or Die is 18+.').waitFor();
-  await page.getByLabel('Your age').fill('31'); await page.getByRole('radio', { name: 'Non-binary' }).check({ force: true });
-  await page.getByRole('checkbox', { name: 'Woman' }).check({ force: true }); await page.getByRole('checkbox', { name: 'Man', exact: true }).check({ force: true });
+  await page.getByLabel('Your age').fill('31'); await page.getByRole('radio', { name: 'Non-binary, assigned female at birth' }).check({ force: true });
+  await page.getByRole('checkbox', { name: 'Trans woman' }).check({ force: true }); await page.getByRole('checkbox', { name: 'Non-binary, assigned female at birth' }).check({ force: true });
   await page.getByLabel('Min').fill('40'); await page.getByLabel('Max').fill('28');
   await next('Continue'); await page.getByText('lowest first').waitFor();
   await page.getByLabel('Min').fill('21'); await page.getByLabel('Max').fill('38');
@@ -136,8 +136,8 @@ try {
   await page.goto(base + '#me'); await h1('Log in');
 
   await page.addInitScript(() => { window.DEMO_GUESTS = [
-    { user_id: '1', ticket_id: 't1', email: 'a@example.com', first_name: '=Sam', age: 31, gender: 'woman', open_to: ['man', 'non_binary'], age_min: 28, age_max: 38, price_cents: null, status: 'reserved' },
-    { user_id: '3', ticket_id: 't3', email: 'banned@example.com', first_name: 'Max', age: 40, gender: 'man', open_to: ['woman'], age_min: 28, age_max: 48, price_cents: 2500, status: 'paid', news_opt_in_at: '2027-01-06T10:00:00Z', banned: true },
+    { user_id: '1', ticket_id: 't1', email: 'a@example.com', first_name: '=Sam', age: 31, gender: 'trans_woman', open_to: ['cis_man', 'nb_afab'], age_min: 28, age_max: 38, price_cents: null, status: 'reserved' },
+    { user_id: '3', ticket_id: 't3', email: 'banned@example.com', first_name: 'Max', age: 40, gender: 'cis_man', open_to: ['cis_woman'], age_min: 28, age_max: 48, price_cents: 2500, status: 'paid', news_opt_in_at: '2027-01-06T10:00:00Z', banned: true },
     { user_id: '2', email: 'b@example.com', open_to: [], news_opt_in_at: '2027-01-06T10:00:00Z' }]; });
   await page.goto(base + 'organiser.html'); await page.getByText('2 signed up, 1 paid, 1 not finished.').waitFor();
   await next('Mark paid'); await page.getByText('2 signed up, 2 paid').waitFor(); assert.equal(await page.getByText('Paid €25').count(), 2);

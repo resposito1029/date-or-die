@@ -1,7 +1,7 @@
 (() => {
   const { DOD_API: api, DOD_GENDERS: genders, h, euros } = window;
   const main = document.querySelector('main');
-  const shown = (g) => (g.gender === 'self_describe' ? g.gender_text || 'Self-describe' : genders[g.gender] ?? '');
+  const shown = (g) => genders[g.gender] ?? '';
   const wants = (g) => g.open_to.map((x) => genders[x]).join(', ');
   const state = (g) => (g.status ? (g.status === 'paid' ? `Paid ${euros(g.price_cents)}` : 'Unpaid') : 'Not finished');
 

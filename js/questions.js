@@ -38,4 +38,8 @@ window.DOD_QUESTIONS = [
     long_term: 'Something long-term', open_long_term: 'Open to long-term if it feels right',
     see_where: 'Dating, see where it goes', monogamy_for_now: 'Monogamy for now, no long-term plan' } },
 ];
-window.DOD_GENDERS = { woman: 'Woman', man: 'Man', non_binary: 'Non-binary', self_describe: 'Self-describe' };
+// Keys are also in the database (20270102140000_gender_options.sql).
+window.DOD_GENDERS = {
+  cis_woman: 'Cis woman', trans_woman: 'Trans woman', cis_man: 'Cis man', trans_man: 'Trans man',
+  nb_afab: 'Non-binary, assigned female at birth', nb_amab: 'Non-binary, assigned male at birth',
+};
