@@ -137,7 +137,7 @@
           h('ul', { class: 'points' },
             h('li', {}, h('strong', {}, '€25'), ' for the first 40 people who pay, then ', h('strong', {}, '€30'), '. Signing up doesn’t hold the early price.'),
             h('li', {}, 'Your ticket covers the matching, the party and your Last Rites shot, with a 0.0 version if you don’t drink.'),
-            h('li', {}, 'The Dead Pool will be indoors and mixed with non-event guests but you can always tell who is single based on your wristband.'),
+            h('li', {}, 'The Dead Pool will be indoors and mixed with non-event guests but you can always tell who came to play by their wristband.'),
             h('li', {}, cfg.nightDate
               ? `The first event of this monthly series will be ${cfg.nightDate}${cfg.nightHours ? `, ${cfg.nightHours},` : ''} at De Fik Garden.`
               : 'The date of the first event in this monthly series will be announced soon.'),
