@@ -84,6 +84,10 @@ try {
   await says('Happy with this one?');
   assert.equal(await page.locator('video').isVisible(), false); await shot('3b-selfie'); await next('Continue');
 
+  await h1('Photos on the night'); assert.equal(await page.locator('input:checked').count(), 0, 'no answer is picked for you');
+  await next('Continue'); await page.getByText('Pick yes or no.').waitFor(); await shot('3d-photos');
+  await page.getByRole('radio', { name: /^No,/ }).check({ force: true }); await next('Continue');
+
   const questions = await page.evaluate(() => window.DOD_QUESTIONS);
   assert.equal(questions.length, 13);
   assert.deepEqual(questions.filter((q) => q.dealbreakers).map((q) => q.id), ['smoking', 'drugs', 'nightlife']);
@@ -113,6 +117,8 @@ try {
   await page.getByRole('link', { name: /^Kids/ }).click(); await page.getByRole('radio', { name: 'No', exact: true }).check({ force: true }); await next('Save');
   await h1('Your answers'); await next('Finish sign-up');
   await h1('Hello, Sam'); await page.getByText('€25', { exact: true }).waitFor(); await shot('6-account');
+  await page.getByRole('link', { name: 'Photos of me: no. Change' }).click(); await page.getByRole('radio', { name: /^Yes,/ }).check({ force: true }); await next('Save');
+  await page.getByRole('link', { name: 'Photos of me: yes. Change' }).waitFor();
   await next('Log out'); await page.getByRole('link', { name: 'Log in' }).click(); await h1('Log in');
   await page.getByLabel('Email').fill('a@example.com'); await page.getByLabel('Password', { exact: true }).fill('wrong'); await next('Log in');
   await page.getByText('Wrong email or password.').waitFor(); await shot('6b-login');
@@ -145,12 +151,12 @@ try {
     const face = (hue) => URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 112"><rect width="90" height="112" fill="hsl(${hue} 25% 30%)"/><circle cx="45" cy="45" r="20" fill="hsl(${hue} 30% 70%)"/><ellipse cx="45" cy="108" rx="36" ry="34" fill="hsl(${hue} 30% 70%)"/></svg>`], { type: 'image/svg+xml' }));
     const org = !location.search.includes('door');
     const guest = (id, first_name, age, paid = true) => ({ user_id: id, ticket_id: 't' + id, first_name, age, email: org ? first_name.toLowerCase() + '@example.com' : null, paid, checked_in_at: null, photo_ok: null, for_organiser: org });
-    window.DEMO_DOOR = [guest('1', 'Ana', 27), guest('2', 'José', 34), guest('3', 'Sam', 31), guest('4', 'Sam', 24), guest('5', 'Tess', 29, false)];
+    window.DEMO_DOOR = [guest('1', 'Ana', 27), guest('2', 'José', 34), guest('3', 'Sam', 31), guest('4', 'Sam', 24), guest('5', 'Tess', 29, false), { ...guest('6', 'Zoë', 33), photo_signup: false }];
     window.DEMO_SELFIES = { 1: face(20), 2: face(90), 3: face(200), 4: face(280), 5: face(330) };
   });
   await page.goto(base + 'checkin.html'); await h1('Check-in');
   const cards = page.locator('.guest');
-  assert.equal(await cards.count(), 5); await page.getByText('0 of 4 paid guests are in.').waitFor();
+  assert.equal(await cards.count(), 6); await page.getByText('0 of 5 paid guests are in.').waitFor();
   const search = page.getByRole('searchbox');
   await search.fill('jose'); assert.equal(await cards.count(), 1, 'search ignores accents');
   await next('Photos OK'); await page.getByText('Photos OK. Give them the photo lanyard.').waitFor();
@@ -158,8 +164,9 @@ try {
   await cards.nth(0).getByRole('button', { name: 'No photos' }).click(); await page.getByText('No photos. No lanyard.').waitFor();
   await search.fill('tess'); await page.getByText('Not paid. Call Bobby.').waitFor();
   assert.equal(await cards.getByRole('button').count(), 0, 'unpaid guests have no check-in buttons');
+  await search.fill('zoe'); await page.getByText('Photos: no, answered at sign-up.').waitFor(); await next('Check in'); await page.getByText('No photos. No lanyard.').waitFor(); await next('Undo check-in');
   await search.fill('zzz'); await page.getByText('Nobody found.').waitFor(); await search.fill('');
-  await page.getByText('2 of 4 paid guests are in.').waitFor(); await shot('8-checkin');
+  await page.getByText('2 of 5 paid guests are in.').waitFor(); await shot('8-checkin');
   await page.getByRole('radio', { name: 'No to photos (1)' }).check({ force: true });
   assert.equal(await cards.count(), 1); await page.getByText('Sam, 31').waitFor(); await shot('9-no-photos');
   await next('Undo check-in'); await page.getByText('Nobody found.').waitFor();

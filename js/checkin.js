@@ -50,8 +50,11 @@
     g.email && h('p', { class: 'hint' }, g.email),
     !g.paid && h('p', { class: 'danger' }, 'Not paid. Call Bobby.'),
     g.paid && !g.checked_in_at && [
-      h('p', { class: 'hint' }, 'Paid. Check in with their photo answer:'),
-      h('div', { class: 'answers' }, button('Photos OK', 'primary', () => save(g, true)), button('No photos', 'secondary', () => save(g, false)))],
+      g.photo_signup != null ? [
+        h('p', { class: 'hint' }, `Paid. Photos: ${g.photo_signup ? 'yes' : 'no'}, answered at sign-up.`),
+        button('Check in', 'primary', () => save(g, g.photo_signup))] : [
+      h('p', { class: 'hint' }, 'Paid. Ask: “Can we photograph or film you tonight, for our website and social media?”'),
+      h('div', { class: 'answers' }, button('Photos OK', 'primary', () => save(g, true)), button('No photos', 'secondary', () => save(g, false)))]].flat(),
     g.checked_in_at && [
       h('p', { class: 'hint' }, `In at ${time(g.checked_in_at)}`),
       h('p', { class: g.photo_ok ? 'yes' : 'no' }, g.photo_ok ? 'Photos OK. Give them the photo lanyard.' : 'No photos. No lanyard.'),
@@ -72,7 +75,6 @@
 
   refresh().then(() => {
     main.replaceChildren(h('div', { class: 'screen wide' }, h('h1', {}, 'Check-in'), count,
-      h('p', {}, 'Ask everyone: “Can we photograph or film you tonight, for our website and social media?”'),
       h('div', { class: 'field' }, h('label', { for: 'search' }, 'Search by name'), search), tabs, error, list));
     // Keeps two phones at the door in step. Skipped while someone is using a card.
     setInterval(() => {

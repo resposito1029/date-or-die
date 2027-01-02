@@ -27,6 +27,7 @@
     if (!consentDone()) return '/consent';
     if (!aboutDone()) return '/about';
     if (!me.selfieUrl) return '/selfie';
+    if (profile().photo_ok == null) return '/photos';
     const q = firstOpenQuestion();
     if (q >= 0) return `/q/${q + 1}`;
     return me.ticket ? '/me' : '/answers';
@@ -150,7 +151,7 @@
               ['What do my matches see?', 'Your number, and maybe something you have in common. We never tell them your answers on drugs or who you’re open to dating. Your selfie is only for the organizers and door staff, to check that it’s you.'],
               ['Is there an age limit?', '18 and older, with a valid photo ID. We never match guests under 22 with guests over 22. If you’re 22, you can match with either.'],
               ['What if I’m late?', 'If you arrive after check-in closes, you miss the matching but you can still join the party. There are no refunds for late arrivals.'],
-              ['Will there be photos?', 'There may be event photography. We only photograph you so you can be recognized if you say yes at the door.'],
+              ['Will there be photos?', 'There may be event photography. We only photograph you so you can be recognized if you said yes when you signed up. You can change your answer at any time in your account.'],
               ['What if it rains?', 'Part of the night is outdoors and it’s February, so dress for cold and rain. We carry on in bad weather, unless it isn’t safe.'],
               ['What if something feels off?', ['You can say no at any point. No means no, and silence means no. Tell anyone on staff and we act on it. Anyone in violation of our ',
                 h('a', { href: 'terms.html#guidelines' }, 'participation guidelines'), ' will be banned from future events.']],
@@ -319,6 +320,20 @@
         }, video, photo, guide, button, problem));
     },
 
+    photos() {
+      if (!consentDone()) return redirect('/consent');
+      const { photo_ok } = profile();
+      return screen('Photos on the night', 'Can we photograph or film you so you can be recognised, for our website and social media? A no changes nothing about your night, and you can change your answer at any time in My account.',
+        form(me.ticket ? 'Save' : 'Continue', async (f) => {
+          const answer = f.elements.photos.value;
+          if (!answer) return 'Pick yes or no.';
+          await save({ photo_ok: answer === 'yes' });
+          go(nextStep());
+        }, h('div', { class: 'options', role: 'radiogroup', 'aria-label': 'Photos' },
+          choice('radio', 'photos', 'yes', 'Yes, you can show my face', photo_ok === true),
+          choice('radio', 'photos', 'no', 'No, keep my face out of it', photo_ok === false))));
+    },
+
     q(n) {
       const i = Number(n) - 1;
       const q = questions[i];
@@ -415,6 +430,7 @@
         h('nav', { class: 'menu', 'aria-label': 'Account' },
           firstOpenQuestion() < 0 && link('/answers', 'Change my answers'),
           me.selfieUrl && link('/selfie', 'Retake my selfie'),
+          p.photo_ok != null && link('/photos', `Photos of me: ${p.photo_ok ? 'yes' : 'no'}. Change`),
           me.profile && h('button', { type: 'button', onclick: attempt(async () => {
             await save({ news_opt_in_at: p.news_opt_in_at ? null : new Date().toISOString() });
             render();
