@@ -71,12 +71,18 @@ try {
   await page.addScriptTag({ url: '/tests/drawn-face.js' }); // a cartoon in front of the camera, read by the real face check
   assert.equal(await page.locator('input[type=file]').count(), 0, 'no uploads');
   const camera = (look) => page.evaluate((l) => window.drawFace(l), look);
-  const says = (t) => page.getByText(t).waitFor({ timeout: 30000 });
+  const says = (t) => page.getByText(t).waitFor({ timeout: 12000 });
   const noSelfie = async (why) => { await page.waitForTimeout(1200); assert.equal(await page.getByAltText('Your selfie').isVisible(), false, why); };
   await camera({ blocked: true }); await next('Open camera'); await says('We can’t see a face.');
   await noSelfie('a blocked camera never gives a selfie'); await shot('3a-blocked');
   await next('Continue'); await page.getByText('No selfie yet.').waitFor();
   await camera({ size: 0.25 }); await says('Come a little closer'); await camera({ two: true }); await says('more than one face');
+  for (const [look, words] of [[{ size: 0.6, side: 180 }, 'to the middle'], [{ blur: 9 }, 'is blurry'], [{ light: 0.2 }, 'Too dark'], [{ light: 2.2 }, 'Too bright']]) {
+    await camera({}); await says('Now blink.');
+    await camera(look); await says(words); if (words === 'is blurry') await shot('3e-blurry');
+    await camera({ ...look, mouth: 2 }); await page.waitForTimeout(500); await camera(look); await noSelfie(`an unclear picture never becomes the selfie: ${words}`);
+    await camera({ blocked: true }); await says('We can’t see a face.'); // start over
+  }
   await camera({}); await says('Now blink.'); await noSelfie('a still face never gives a selfie'); await shot('3c-blink');
   await camera({ eyes: 0 }); await noSelfie('closed eyes are not the selfie');
   await camera({}); await page.getByAltText('Your selfie').waitFor({ timeout: 30000 });

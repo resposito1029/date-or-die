@@ -7,7 +7,7 @@ Sign-up site, Phase 1. Static pages on GitHub Pages, data in Supabase (Frankfurt
 | Question and answer wording | `js/questions.js` (keep the keys) |
 | Payment links, terms version | `js/config.js` |
 | Landing copy, screens | `js/app.js` |
-| Selfie check (one live face, a blink) | `js/face.js`, tool and model in `vendor/face/` (MediaPipe tasks-vision 1.5.0, Apache 2.0) |
+| Selfie check (one clear, live face that blinks) | `js/face.js`, tool and model in `vendor/face/` (MediaPipe tasks-vision 1.5.0, Apache 2.0) |
 | Legal text | `privacy.html`, `terms.html` |
 | Prices, early bird places, open/close sign-ups | `nights` table in Supabase |
 | Mailing lists | Export buttons on `/organiser.html`. Name any new mail service in `privacy.html` before uploading a list to it |

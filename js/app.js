@@ -495,6 +495,10 @@
     none: 'We can’t see a face. Uncover the camera and find some light.',
     many: 'We see more than one face. Just you, please.',
     far: 'Come a little closer, with your whole face in the picture.',
+    off: 'Move your face to the middle.',
+    dark: 'Too dark. Turn towards a light.',
+    bright: 'Too bright. Turn away from the light.',
+    blurry: 'The picture is blurry. Hold still, and wipe the lens if it stays.',
   };
   const cameraProblem = (err) => {
     if (err.name === 'NotAllowedError') return 'We need your camera for this. Allow it in your browser settings, then try again.';
