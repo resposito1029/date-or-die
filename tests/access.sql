@@ -36,11 +36,10 @@ insert into public.profiles (user_id, terms_accepted_at, terms_version, matching
 select t.ok((select terms_accepted_at > now() - interval '1 min' and matching_consent_at > now() - interval '1 min' from public.profiles), 'server sets consent times');
 select t.fails('update public.profiles set age = 17', 'age_check', 'under 18 refused');
 select t.fails('update public.profiles set age_min = 40, age_max = 30', 'age_range_order', 'age range order');
-select t.fails('update public.profiles set age = 21, age_min = 18, age_max = 23', 'age_groups', 'under 22 cannot date over 22');
-select t.fails('update public.profiles set age = 23, age_min = 21, age_max = 30', 'age_groups', 'over 22 cannot date under 22');
-update public.profiles set age = 21, age_min = 18, age_max = 22;
-update public.profiles set age = 23, age_min = 22, age_max = 30;
-update public.profiles set age = 22, age_min = 18, age_max = 99;
+select t.fails('update public.profiles set age_min = 17, age_max = 30', 'age_min', 'age range under 18 refused');
+update public.profiles set age = 21, age_min = 18, age_max = 40;
+update public.profiles set age = 40, age_min = 18, age_max = 99;
+select t.ok((select age_min = 18 and age_max = 99 from public.profiles), 'any age range from 18 is allowed');
 update public.profiles set age = null, age_min = null, age_max = null;
 select t.fails($$update public.profiles set answers = '{"kids":"maybe"}'$$, 'answers_check', 'unknown answer refused');
 select t.fails($$update public.profiles set answers = '{"kids":null}'$$, 'answers_check', 'null answer refused');
