@@ -44,7 +44,7 @@ try {
   await page.getByLabel('Email').fill('a@example.com'); await next('Send me a code');
   await h1('Check your email'); await page.getByLabel('Code').fill('123456'); await next('Continue');
   await h1('Choose a password'); await page.getByLabel('Password', { exact: true }).fill('short'); await next('Save password');
-  await page.getByText('Use at least 10 characters.').waitFor(); await shot('1b-password');
+  await page.getByText('Use at least 8 characters.').waitFor(); await shot('1b-password');
   await page.getByLabel('Password', { exact: true }).fill('a long enough one'); await next('Save password');
 
   await h1('Before we start');
