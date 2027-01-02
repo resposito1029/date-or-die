@@ -1,12 +1,12 @@
 // Clicks through the whole sign-up on a phone-sized screen, on the demo API.
-// CHROME=/path/to/chrome node tests/browser.mjs [screenshot folder]   (needs playwright-core)
+// CHROME=/path/to/chrome node tests/browser.mjs [screenshot folder]   (needs playwright-core). The camera is a drawn face.
 import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 const root = new URL('..', import.meta.url).pathname;
 const shots = process.argv[2];
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2', mjs: 'text/javascript', wasm: 'application/wasm' };
 const server = createServer((req, res) => {
   let f = req.url.split('?')[0]; if (f === '/') f = '/index.html';
   if (f === '/js/api.js') f = '/tests/demo-api.js';
@@ -14,12 +14,12 @@ const server = createServer((req, res) => {
   res.writeHead(200, { 'content-type': types[f.split('.').pop()] ?? 'text/plain' }).end(readFileSync(root + f));
 }).listen(0);
 const base = `http://localhost:${server.address().port}/`;
-const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 375, height: 740 }, deviceScaleFactor: 2 });
 page.setDefaultTimeout(5000);
 const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
-page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('INFO:') && problems.push(m.text()));
 const h1 = (t) => page.getByRole('heading', { level: 1, name: t }).waitFor();
 const next = (t) => page.getByRole('button', { name: t, exact: true }).click();
 const shot = async (n) => {
@@ -68,9 +68,20 @@ try {
   await page.evaluate(() => scrollTo(0, 0)); await shot('3-about'); await next('Continue');
 
   await h1('Take a selfie'); await next('Continue'); await page.getByText('Take a selfie to continue.').waitFor();
+  await page.addScriptTag({ url: '/tests/drawn-face.js' }); // a cartoon in front of the camera, read by the real face check
   assert.equal(await page.locator('input[type=file]').count(), 0, 'no uploads');
-  await next('Open camera'); await page.locator('video').waitFor(); await next('Continue'); await page.getByText('first.').waitFor();
-  await next('Take selfie'); await page.getByAltText('Your selfie').waitFor();
+  const camera = (look) => page.evaluate((l) => window.drawFace(l), look);
+  const says = (t) => page.getByText(t).waitFor({ timeout: 30000 });
+  const noSelfie = async (why) => { await page.waitForTimeout(1200); assert.equal(await page.getByAltText('Your selfie').isVisible(), false, why); };
+  await camera({ blocked: true }); await next('Open camera'); await says('We can’t see a face.');
+  await noSelfie('a blocked camera never gives a selfie'); await shot('3a-blocked');
+  await next('Continue'); await page.getByText('No selfie yet.').waitFor();
+  await camera({ size: 0.25 }); await says('Come a little closer'); await camera({ two: true }); await says('more than one face');
+  await camera({}); await says('Now blink.'); await noSelfie('a still face never gives a selfie'); await shot('3c-blink');
+  await camera({ eyes: 0 }); await noSelfie('closed eyes are not the selfie');
+  await camera({}); await page.getByAltText('Your selfie').waitFor({ timeout: 30000 });
+  await next('Retake selfie'); await says('Now blink.'); await camera({ mouth: 2 }); await page.waitForTimeout(600); await camera({});
+  await says('Happy with this one?');
   assert.equal(await page.locator('video').isVisible(), false); await shot('3b-selfie'); await next('Continue');
 
   const questions = await page.evaluate(() => window.DOD_QUESTIONS);

@@ -1,5 +1,5 @@
 (() => {
-  const { DOD_API: api, DOD_CONFIG: cfg, DOD_QUESTIONS: questions, DOD_GENDERS: genders, h, euros } = window;
+  const { DOD_API: api, DOD_CONFIG: cfg, DOD_QUESTIONS: questions, DOD_GENDERS: genders, DOD_FACE: face, h, euros } = window;
   const main = document.querySelector('main');
   let me = null; // { email, profile, ticket, price, selfieUrl } once logged in
   let loginEmail = '';
@@ -197,7 +197,7 @@
 
     password() {
       const password = h('input', { name: 'password', type: 'password', autocomplete: 'new-password' });
-      return screen('Choose a password', 'You log in with this from now on, also on the night.',
+      return screen('Choose a password', 'You log in with this from now on.',
         form('Save password', async () => {
           if (password.value.length < minPassword) return `Use at least ${minPassword} characters.`;
           await api.setPassword(password.value);
@@ -267,38 +267,56 @@
 
     selfie() {
       if (!consentDone()) return redirect('/consent');
+      face.load().catch(() => {}); // a few MB, so start now; a failure shows when the camera opens
       let blob = null;
+      let live = false;
       const photo = h('img', { class: 'selfie', alt: 'Your selfie', src: me.selfieUrl ?? '', hidden: !me.selfieUrl });
       const video = h('video', { class: 'selfie live', muted: true, playsInline: true, autoplay: true, hidden: true });
+      const guide = h('p', { class: 'guide', role: 'status' });
       const problem = h('p', { class: 'error', role: 'alert' });
       const button = h('button', { type: 'button', class: 'secondary' }, me.selfieUrl ? 'Retake selfie' : 'Open camera');
-      let live = false;
+      const show = (on) => {
+        live = on;
+        video.hidden = !on;
+        photo.hidden = on || !photo.getAttribute('src');
+        button.hidden = on;
+        button.disabled = false;
+      };
+      const say = (text) => { if (guide.textContent !== text) guide.textContent = text; };
       button.addEventListener('click', async () => {
         button.form.querySelectorAll('.error').forEach((e) => { e.textContent = ''; });
         button.disabled = true;
         try {
-          if (live) {
-            blob = await snap(video);
-            photo.src = URL.createObjectURL(blob);
-            stopCamera();
-          } else {
-            await startCamera(video);
-          }
-          live = !live;
-          video.hidden = !live;
-          photo.hidden = live;
-          button.textContent = live ? 'Take selfie' : 'Retake selfie';
-        } catch (err) { problem.textContent = cameraProblem(err); }
-        button.disabled = false;
+          const stream = await startCamera(video);
+          if (!stream) return; // left the page while the browser was asking
+          show(true);
+          say('One moment…');
+          let clearSince = 0;
+          const blinked = await face.waitForBlink(video, {
+            active: () => camera === stream,
+            onState: (state) => {
+              clearSince = state === 'ok' ? clearSince || Date.now() : 0;
+              say(state !== 'ok' ? faceGuide[state]
+                : Date.now() - clearSince < 8000 ? 'Got you. Now blink.' : 'Blink slowly, or open your mouth wide and close it.');
+            },
+          });
+          if (!blinked) return;
+          blob = await snap(video);
+          photo.src = URL.createObjectURL(blob);
+          button.textContent = 'Retake selfie';
+          say('Got it. Happy with this one?');
+        } catch (err) { problem.textContent = cameraProblem(err); say(''); }
+        stopCamera();
+        show(false);
       });
       return screen('Take a selfie',
-        'Only organisers and door staff see this, to check it’s you at the door. Never shown to other guests, never posted. Saved to your profile for future nights.',
+        'Look into the camera and blink. It takes the photo by itself. Only organisers and door staff see it, to check it’s you at the door. Never shown to other guests, never posted. Saved to your profile for future nights.',
         form(me.ticket ? 'Save' : 'Continue', async () => {
-          if (live) return 'Press “Take selfie” first.';
+          if (live) return 'No selfie yet. Follow the line under the picture.';
           if (!blob && !me.selfieUrl) return 'Take a selfie to continue.';
           if (blob) me.selfieUrl = await api.uploadSelfie(blob);
           go(nextStep());
-        }, video, photo, button, problem));
+        }, video, photo, guide, button, problem));
     },
 
     q(n) {
@@ -455,15 +473,22 @@
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } },
     });
-    if (location.hash !== page) { stream.getTracks().forEach((t) => t.stop()); return; } // left while the browser was asking
+    if (location.hash !== page) { stream.getTracks().forEach((t) => t.stop()); return null; } // left while the browser was asking
     camera = stream;
     video.srcObject = stream;
     await video.play();
+    return stream;
+  };
+  const faceGuide = {
+    none: 'We can’t see a face. Uncover the camera and find some light.',
+    many: 'We see more than one face. Just you, please.',
+    far: 'Come a little closer, with your whole face in the picture.',
   };
   const cameraProblem = (err) => {
     if (err.name === 'NotAllowedError') return 'We need your camera for this. Allow it in your browser settings, then try again.';
     if (err.name === 'NotFoundError') return 'No camera found. Open dateordie.org on your phone and log in with the same email.';
     if (err.name === 'NotReadableError') return 'Another app is using your camera. Close it, then try again.';
+    if (camera) { console.warn(err); return 'The face check didn’t load. Check your connection, then try again. Still stuck? Try another phone or browser.'; }
     return 'The camera won’t open here. If you came from Instagram or another app, open dateordie.org in Safari or Chrome.';
   };
   const snap = (video) => {

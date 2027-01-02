@@ -80,6 +80,8 @@ progress::-webkit-progress-value { background: var(--accent); }
 progress::-moz-progress-bar { background: var(--accent); }
 
 .selfie { width: 240px; height: 300px; object-fit: cover; align-self: center; background: var(--raised); }
+.guide { text-align: center; min-height: 3em; }
+.guide:empty { display: none; }
 .selfie.live { transform: scaleX(-1); }
 .review { list-style: none; border-top: 1px solid var(--rule); }
 .review a { display: grid; gap: 2px; padding: 14px 0; border-bottom: 1px solid var(--rule); text-decoration: none; }
