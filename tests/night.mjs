@@ -36,7 +36,7 @@ await context.addInitScript(() => {
   const night = async () => ({ ...structuredClone(window.NIGHT), now: new Date().toISOString() });
   window.set = (v) => { window.NIGHT = { number: 112, ...v, ends_at: v.secs && soon(v.secs) }; };
   window.LIST = list;
-  const board = { organiser: !location.search.includes('gate'), checked_in: 125, paid: 131, hunting: 125, short: 1, mutual: 17, bell_at: 31, totals: null, feedback: null,
+  const board = { organiser: !location.search.includes('gate'), checked_in: 125, paid: 131, hunting: 125, short: 1, mutual: 17, bell_at: 18, totals: null, feedback: null,
     clocks: { hunt: { stage: 'hunt1', ends_at: soon(1100) } }, couples: [] };
   window.BOARD = board;
   window.DEMO_NIGHT = {
@@ -85,7 +85,7 @@ try {
   await press('Sure? Tap again to leave the game'); await h1('You’re out of the game');
   await say({ state: 'party' }); await h1('Straight to the party'); await say({ state: 'no_ticket' }); await h1('No ticket yet');
 
-  await page.goto(base + 'crew.html'); await h1('The night'); await page.getByText('17 of 31').waitFor(); await shot('c1-board', true);
+  await page.goto(base + 'crew.html'); await h1('The night'); await page.getByText('17 of 18').waitFor(); await shot('c1-board', true);
   await press('Ring the bell now'); assert.deepEqual(await sent(), ['hunt', 'hunt1']); await page.getByRole('rowheader', { name: '47 + 112' }).waitFor(); await shot('c2-couples', true);
   await page.getByLabel(/type their number/).fill('8'); await press('Open their page'); await page.getByRole('button', { name: 'Yes', exact: true }).first().click(); await page.getByText('Saved: yes to 47.').waitFor(); assert.deepEqual(await sent(), [8, 47, true]);
   await page.getByLabel(/type their number/).fill('999'); await press('Open their page'); await page.getByText('Nobody has that number.').waitFor();

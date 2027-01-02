@@ -81,11 +81,11 @@ begin
     perform t.as_user(r.y); perform public.my_tap(r.x, random() < chance);
   end loop;
 end $$;
-select t.play(.35, 220);
-select t.ok(t.stage('hunt') = 'hunt1', 'the bell stays quiet below half');
+select t.play(.3, 120);
+select t.ok(t.stage('hunt') = 'hunt1', 'the bell stays quiet below the cutoff');
 set role authenticated;
 select t.login('org@x');
-select t.ok((select (b ->> 'mutual')::int < (b ->> 'bell_at')::int and (b ->> 'bell_at')::int = 31 from public.game_board() b), '125 guests: the bell waits for 31 couples');
+select t.ok((select (b ->> 'mutual')::int < (b ->> 'bell_at')::int and (b ->> 'bell_at')::int = 18 from public.game_board() b), '125 guests: the bell waits for 18 couples');
 select public.game_board() - 'couples' - 'now' as board;
 select t.as_user(3);
 \timing on
@@ -139,9 +139,9 @@ select t.ok((select count(*) from private.live_players(private.current_night()) 
   'second hunt: short lists are topped up again');
 select count(*) still_hunting, private.early_bell(private.current_night()) bell_at from private.live_players(private.current_night());
 select t.play(1, 4000);
-select t.ok(t.stage('hunt') = 'over', 'the second hunt ends by itself at half');
+select t.ok(t.stage('hunt') = 'over', 'the second hunt ends by itself at the cutoff');
 select count(*) couples_after_hunt2 from private.couples where hunt = 2;
-select t.ok((select count(*) from private.couples where hunt = 2) between 1 and 60, 'second couples made');
+select t.ok((select count(*) = 25 from private.couples), 'exactly 25 couples of 125 guests: 40%, never more');
 
 -- Crew
 update public.door_staff set until = now() + interval '1 day';

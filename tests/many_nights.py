@@ -1,6 +1,7 @@
 # Random whole nights through the real database functions, checked by an independent re-count of the rules.
 # Usage: many_nights.py <socket dir> <database with all migrations and an org@x organiser> random|women65|small|picky|eager|queer <first seed> <last seed>. Yes chances are guesses.
 import sys, json, random, math, subprocess, psycopg2, collections
+TOTAL_ONLY = False  # True compares with one cap for both hunts (needs private.early_bell changed too)
 host, db, scen, s0, s1 = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
 S = dict(random=dict(n=133, women=.5, queer=.15, yes=.42), women65=dict(n=133, women=.65, queer=.15, yes=.42), small=dict(n=64, women=.5, queer=.15, yes=.42),
          picky=dict(n=133, women=.5, queer=.15, yes=.25), eager=dict(n=133, women=.5, queer=.15, yes=.6), queer=dict(n=133, women=.5, queer=.5, yes=.42))[scen]
@@ -58,7 +59,7 @@ def night(seed):
         off = math.log(S['yes'] / (1 - S['yes'])) * 1.25
         return R.random() < 1 / (1 + math.exp(-(off + P[a]['base'] + P[b]['looks'])))
     for h, mins in ((1, 30), (2, 20)):
-        live = [u for u in came if u not in taken]; half = max(1, math.ceil((len(live) // 2) / 2)); free = {u: R.uniform(0, 2) for u in live}
+        live = [u for u in came if u not in taken]; half = max(1, len(came) * 30 // 200 if h == 1 and not TOTAL_ONLY else len(came) * 40 // 200 - len(taken) // 2); free = {u: R.uniform(0, 2) for u in live}
         if h == 2:
             lv = dict(q("select user_id::text, level from private.players where night_id=%s", nid))
             for u in live:
@@ -102,6 +103,7 @@ def night(seed):
         if got != mine: bad.append('couples')
         taken.update(got); res[f'couples{h}'] = len(got) // 2; res[f'rang{h}'] = rang; res[f'half{h}'] = half; res[f'talks{h}'] = sum(talks.values()) / max(1, len(live)); res[f'none{h}'] = sum(talks[u] == 0 for u in live)
         if h == 1: q("update private.clock set ends_at=now() where night_id=%s and track='hunt'", nid); q("select private.tick(%s)", nid)
+    if len(came) >= 15 and len(taken) > .4 * len(came): bad.append('over 40%')
     # dates: everyone answers alone, some don't answer
     alive = {1: None, 2: None}
     for h in (1, 2):

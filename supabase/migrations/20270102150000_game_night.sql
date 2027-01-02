@@ -209,10 +209,19 @@ begin
   end loop;
 end $$;
 
--- A hunt ends early once half of the most couples it could still make are made.
+create function private.hunt_now(night int) returns int
+language sql stable set search_path = '' as $$
+  select case stage when 'hunt1' then 1 when 'hunt2' then 2 end from private.clock where night_id = night and track = 'hunt'
+$$;
+
+-- A hunt ends early at this many couples, so that at most 40% of the people who started the first hunt
+-- are in a couple after both hunts, and at least 60% end in the Dead Pool. The first hunt stops at 30%, which
+-- leaves room for the second. Always at least one, so a rehearsal with a few friends still works.
 create function private.early_bell(night int) returns int
 language sql stable set search_path = '' as $$
-  select greatest(1, ceil(floor(count(*) / 2.0) / 2))::int from private.live_players(night)
+  select greatest(1, case private.hunt_now(night) when 1 then floor(p.n * 0.15)
+    else floor(p.n * 0.2) - (select count(*) from private.couples where night_id = night and hunt = 1) end)::int
+  from (select count(*) n from private.players where night_id = night) p
 $$;
 
 create function private.save_totals(night int) returns void
@@ -266,11 +275,6 @@ begin
     perform private.enter(night, c.track, (select next from private.stages where track = c.track and stage = c.stage), c.ends_at);
   end loop;
 end $$;
-
-create function private.hunt_now(night int) returns int
-language sql stable set search_path = '' as $$
-  select case stage when 'hunt1' then 1 when 'hunt2' then 2 end from private.clock where night_id = night and track = 'hunt'
-$$;
 
 -- What one guest's page shows. crew = true leaves out what the guest tapped.
 create function private.night_view(night int, uid uuid, crew boolean) returns jsonb
@@ -344,7 +348,8 @@ begin
     insert into private.taps (night_id, hunt, from_id, to_id, yes) values (night, h, uid, oid, say)
       on conflict (night_id, hunt, from_id, to_id) do update set yes = excluded.yes, at = excluded.at where taps.yes <> excluded.yes;
   end if;
-  if say and (select count(*) from private.mutual(night, h)) >= private.early_bell(night) then
+  -- Checked after every tap: a yes taken back can also free two people for other couples.
+  if (select count(*) from private.mutual(night, h)) >= private.early_bell(night) then
     perform private.enter(night, 'hunt', case h when 1 then 'result' else 'over' end, now());
   end if;
 end $$;

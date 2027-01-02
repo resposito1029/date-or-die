@@ -115,7 +115,7 @@
           !me && link('/login', 'Log in', 'quiet')),
         h('section', {},
           h('h2', {}, 'What it is'),
-          h('p', { class: 'body' }, 'You answer a series of questions and we rank everyone in the crowd who fits you, strongest match first. You can pursue as many as you like during the first hunt but the clock is ticking, and once half of you have paired up the bell rings early. Dating involves commitment, this game will test your ability to do so.'),
+          h('p', { class: 'body' }, 'You answer a series of questions and we rank everyone in the crowd who fits you, strongest match first. You can pursue as many as you like during the first hunt but the clock is ticking, and the bell rings early once enough couples have formed. Dating involves commitment, this game will test your ability to do so.'),
           h('p', { class: 'body' }, 'If you don’t commit to anyone in the Dating Pool before the cutoff, you get one second chance. After that you “die”, receive your Last Rites (a free shot) and get to party in the Dead Pool, along with the rest of the dead. Who knows, your soulmate might be joining you.'),
           h('p', { class: 'body' }, 'This is speed dating without the formality. We give you just enough time to get that first impression. Throughout the evening, if you’re lucky, you get a chance to continue your date or you can bail and join the party.')),
         h('section', {},

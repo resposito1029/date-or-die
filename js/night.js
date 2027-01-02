@@ -56,7 +56,7 @@
     hunt: (v) => {
       const strongest = Math.max(1, ...v.list.map((g) => g.score));
       return page(v, v.hunt === 1 ? 'Find each other' : 'Second chance', null, time(v), prompt(prompts[`hunt${v.hunt}`]),
-        h('p', { class: 'intro' }, v.hunt === 1 ? 'These numbers fit you, the strongest first. Talk to anyone, for as long as you like.' : 'These numbers are still in the garden. The bell may ring early.'),
+        h('p', { class: 'intro' }, v.hunt === 1 ? 'These numbers fit you, the strongest first. Talk to anyone, for as long as you like. The bell may ring early.' : 'These numbers are still in the garden. The bell may ring early.'),
         v.wider && h('p', { class: 'hint' }, 'Some people didn’t come, so your list is a little wider than your own settings.'),
         v.list.length ? h('ul', { class: 'numbers' }, v.list.map((g) => row(g, strongest)))
           : h('p', { class: 'warning' }, 'Nobody here fits your list tonight. Come and find Bobby.'),
