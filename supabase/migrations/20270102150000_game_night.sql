@@ -156,7 +156,25 @@ language sql stable set search_path = '' as $$
     and not exists (select 1 from private.couples c where c.night_id = night and p.user_id in (c.a, c.b))
 $$;
 
--- Everyone checked in gets a list. Fewer than three names on it? Then their own limits widen, step by step.
+-- Fewer than three free names a guest hasn't turned down? Then their own limits widen, step by step.
+-- Runs when the garden opens, and again before the second hunt, when many names have left as couples.
+create function private.widen(night int) returns void
+language plpgsql set search_path = '' as $$
+begin
+  for lvl in 0..3 loop
+    update private.players p set level = greatest(p.level, lvl)
+     where lvl > 0 and p.night_id = night and p.user_id in (select user_id from private.live_players(night))
+       and (select count(*) from private.pairs r
+              join private.live_players(night) o on o.user_id = case when r.a = p.user_id then r.b else r.a end
+             where r.night_id = night and r.fits and p.user_id in (r.a, r.b)
+               and not exists (select 1 from private.taps x where x.night_id = night and x.from_id = p.user_id and x.to_id = o.user_id and not x.yes)) < 3;
+    update private.pairs r set fits = r.need_a <= x.level and r.need_b <= y.level and (not r.kids or greatest(x.level, y.level) >= 3)
+      from private.players x, private.players y
+     where r.night_id = night and x.night_id = night and y.night_id = night and x.user_id = r.a and y.user_id = r.b;
+  end loop;
+end $$;
+
+-- Everyone checked in gets a list.
 create function private.build_lists(night int) returns void
 language plpgsql set search_path = '' as $$
 begin
@@ -171,15 +189,7 @@ begin
     join public.profiles x on x.user_id = pa.user_id join public.profiles y on y.user_id = pb.user_id
     cross join lateral (select private.need(x, y) x, private.need(y, x) y) n
     where pa.night_id = night and n.x is not null and n.y is not null;
-  for lvl in 0..3 loop
-    if lvl > 0 then
-      update private.players p set level = lvl where p.night_id = night
-        and (select count(*) from private.pairs r where r.night_id = night and r.fits and p.user_id in (r.a, r.b)) < 3;
-    end if;
-    update private.pairs r set fits = r.need_a <= x.level and r.need_b <= y.level and (not r.kids or greatest(x.level, y.level) >= 3)
-      from private.players x, private.players y
-     where r.night_id = night and x.night_id = night and y.night_id = night and x.user_id = r.a and y.user_id = r.b;
-  end loop;
+  perform private.widen(night);
 end $$;
 
 -- Two yeses make a couple, earliest first. Nobody can be in two.
@@ -226,6 +236,8 @@ begin
     on conflict (night_id, track) do update set stage = excluded.stage, started_at = excluded.started_at, ends_at = excluded.ends_at;
   if stg = 'hunt1' then
     perform private.build_lists(night);
+  elsif stg = 'hunt2' then
+    perform private.widen(night);
   elsif stg in ('result', 'over') then
     insert into private.couples (night_id, hunt, a, b) select night, h, m.a, m.b from private.mutual(night, h) m;
     perform private.enter(night, 'couples' || h, case when exists (select 1 from private.couples where night_id = night and hunt = h) then 'walk' else 'done' end, at);
@@ -513,7 +525,7 @@ end $$;
 revoke all on all tables in schema private from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where (n.nspname = 'private' and p.proname in ('closeness','need','kids_clash','fit_count','live_players','build_lists','mutual','early_bell','save_totals',
+    where (n.nspname = 'private' and p.proname in ('closeness','need','kids_clash','fit_count','live_players','widen','build_lists','mutual','early_bell','save_totals',
              'enter','tick','hunt_now','night_view','tap','answer','leave','consent_gone','is_gate','by_number','erase','erase_old_nights'))
        or (n.nspname = 'public' and p.proname in ('my_fits','organiser_fits','door_check_in','door_guests','my_night','my_tap','my_answer','my_leave','my_feedback',
              'game_board','crew_guest','crew_tap','crew_answer','crew_leave','game_next','game_more','game_reset','night_clock'))

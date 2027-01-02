@@ -133,7 +133,11 @@ select t.as_user(x) from c where k = 2; select t.ok((select public.my_night() @>
 
 -- Second hunt ends early: everyone says yes to everyone.
 select t.skip('hunt'); select public.night_clock() ->> 'stage';
-reset role; select count(*) still_hunting, private.early_bell(private.current_night()) bell_at from private.live_players(private.current_night());
+reset role;
+select t.ok((select count(*) from private.live_players(private.current_night()) p where p.level < 3 and
+  (select count(*) from private.pairs r join private.live_players(private.current_night()) o on o.user_id = case when r.a = p.user_id then r.b else r.a end where r.fits and p.user_id in (r.a, r.b)) < 3) = 0,
+  'second hunt: short lists are topped up again');
+select count(*) still_hunting, private.early_bell(private.current_night()) bell_at from private.live_players(private.current_night());
 select t.play(1, 4000);
 select t.ok(t.stage('hunt') = 'over', 'the second hunt ends by itself at half');
 select count(*) couples_after_hunt2 from private.couples where hunt = 2;
