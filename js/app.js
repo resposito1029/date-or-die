@@ -84,7 +84,7 @@
     h('input', { name, type: 'number', inputMode: 'numeric', min: 18, max: 99, value: value ?? '' });
   const validEmail = (email) => /^\S+@\S+\.\S+$/.test(email);
   const emailInput = () => h('input', { name: 'email', type: 'email', autocomplete: 'username', value: loginEmail });
-  const minPassword = 10; // keep the same as Supabase, Authentication, minimum password length
+  const minPassword = 8; // keep the same as Supabase, Authentication, minimum password length
   const showPassword = (input) => h('label', { class: 'tick' },
     h('input', { type: 'checkbox', onchange: (e) => { input.type = e.target.checked ? 'text' : 'password'; } }), h('span', {}, 'Show password'));
   const askEmail = (title, intro, ...links) => {
