@@ -26,9 +26,10 @@ def night(seed):
     P = {}
     for i in range(N):
         u = q("insert into auth.users(email) values (%s) returning id::text", f's{i}@x')[0][0]
-        g = 'non_binary' if R.random() < .04 else 'woman' if R.random() < S['women'] else 'man'
-        if R.random() < S['queer'] or g == 'non_binary': op = R.choice([[g], ['man', 'woman', 'non_binary'], ['man', 'woman', 'non_binary']])
-        else: op = ['man' if g == 'woman' else 'woman']
+        W, M, NB = ['cis_woman', 'trans_woman'], ['cis_man', 'trans_man'], ['nb_afab', 'nb_amab']
+        g = R.choice(NB) if R.random() < .04 else (W if R.random() < S['women'] else M)[R.random() < .04]
+        if R.random() < S['queer'] or g in NB: op = R.choice([[g], W + M + NB, W + M + NB])
+        else: op = M if g in W else W
         age = R.randint(18, 45); lo = max(18, age - R.randint(1, 12)); hi = age + R.randint(1, 12)
         if age > 22: lo = max(22, lo)   # the form does the same
         if age < 22: hi = min(22, hi)

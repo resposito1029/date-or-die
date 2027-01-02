@@ -9,14 +9,14 @@ create function t.pick(q text) returns text language sql volatile as $$
   select x from jsonb_array_elements_text(private.answer_options() -> q) x order by random() limit 1 $$;
 insert into public.profiles (user_id, first_name, age, gender, open_to, age_min, age_max, answers, strikes, terms_accepted_at, matching_consent_at)
   select u.id, upper(left(u.email, 1)) || i, a, g,
-    case when random() < .8 then array[case g when 'man' then 'woman' else 'man' end] when random() < .5 then array['man','woman','non_binary'] else array[g] end,
+    case when random() < .8 then case when g like '%\_man' then array['cis_woman','trans_woman'] else array['cis_man','trans_man'] end when random() < .5 then array['cis_man','trans_man','cis_woman','trans_woman','nb_afab','nb_amab'] else array[g] end,
     greatest(22, a - 7), a + 8,
     jsonb_build_object('recharging', t.pick('recharging'), 'pace', t.pick('pace'), 'values', t.pick('values'), 'conflict', t.pick('conflict'), 'fun', t.pick('fun'),
       'care', t.pick('care'), 'future', t.pick('future'), 'home', t.pick('home'), 'kids', t.pick('kids'), 'smoking', t.pick('smoking'),
       'drugs', t.pick('drugs'), 'nightlife', t.pick('nightlife'), 'intent', t.pick('intent')),
     case when random() < .4 then '{"smoking":["regularly"]}'::jsonb when random() < .2 then '{"drugs":["regularly","occasionally"]}' else '{}' end, now(), now()
   from (select id, email, substr(email, 2, length(email) - 3)::int i, 23 + floor(random() * 18)::int a,
-          case when random() < .48 then 'man' when random() < .95 then 'woman' else 'non_binary' end g from auth.users where email like 'n%@x') u;
+          case when random() < .46 then 'cis_man' when random() < .9 then 'cis_woman' else (array['trans_man','trans_woman','nb_afab','nb_amab'])[1 + floor(random() * 4)::int] end g from auth.users where email like 'n%@x') u;
 insert into public.tickets (night_id, user_id) select private.current_night(), id from auth.users where email like 'n%@x';
 
 create function t.as_user(n int) returns void language plpgsql security definer as $$

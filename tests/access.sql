@@ -54,7 +54,10 @@ select t.fails($$update public.profiles set strikes = '{"smoking":["never","neve
 select t.fails($$update public.profiles set strikes = '{"smoking":["nonsense"]}'$$, 'strikes_ok', 'unknown dealbreaker refused');
 select t.fails($$update public.profiles set strikes = '{"smoking":"never"}'$$, 'strikes_ok', 'dealbreakers must be a list');
 select t.fails('select public.complete_signup()', 'profile_incomplete', 'incomplete profile refused');
-update public.profiles set first_name = 'A', age = 30, gender = 'woman', open_to = '{man,non_binary}', age_min = 28, age_max = 40;
+select t.fails($$update public.profiles set gender = 'non_binary'$$, 'gender_check', 'old gender answers refused');
+select t.fails($$update public.profiles set open_to = '{woman}'$$, 'open_to_check', 'old open-to answers refused');
+select t.fails($$update public.profiles set gender_text = 'x'$$, 'no_gender_text', 'no free-text gender');
+update public.profiles set first_name = 'A', age = 30, gender = 'nb_afab', open_to = '{cis_man,nb_afab}', age_min = 28, age_max = 40;
 select t.fails('select public.complete_signup()', 'profile_incomplete', 'missing selfie refused');
 insert into storage.objects (bucket_id, name) values ('selfies', auth.uid() || '/selfie.jpg');
 select t.ok((select price_cents is null and status = 'reserved' from public.complete_signup()), 'no price before paying');
@@ -140,7 +143,7 @@ select t.login('org@x');
 reset role;
 insert into auth.users (email) select 'g' || i || '@x' from generate_series(1, 41) i;
 insert into public.profiles (user_id, first_name, age, gender, open_to, age_min, age_max, answers, terms_accepted_at, matching_consent_at)
-  select id, 'G', 30, 'man', '{woman}', 25, 40, t.full_answers(), now(), now() from auth.users where email like 'g%' or email = 'banned@x';
+  select id, 'G', 30, 'cis_man', '{cis_woman,trans_woman}', 25, 40, t.full_answers(), now(), now() from auth.users where email like 'g%' or email = 'banned@x';
 insert into storage.objects (bucket_id, name) select 'selfies', id || '/selfie.jpg' from auth.users where email like 'g%' or email = 'banned@x';
 do $$ begin for i in 1..41 loop perform t.login('g' || i || '@x'); perform public.complete_signup(); end loop; end $$;
 select t.ok((select count(*) = 41 from public.tickets where status = 'reserved' and tier is null), 'signing up holds no price');

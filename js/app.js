@@ -19,7 +19,7 @@
   const consentDone = () => !!(currentTexts() && profile().terms_accepted_at && profile().matching_consent_at);
   const aboutDone = () => {
     const p = profile();
-    return !!(p.first_name && p.age && p.gender && (p.gender !== 'self_describe' || p.gender_text)
+    return !!(p.first_name && p.age && p.gender
       && p.open_to?.length && p.age_min && p.age_max);
   };
   const firstOpenQuestion = () => questions.findIndex((q) => !profile().answers?.[q.id]);
@@ -224,20 +224,17 @@
         checkbox('terms', currentTexts() && !!p.terms_accepted_at, 'I’m 18+, the details I give are true, and I agree to the ',
           h('a', { href: 'terms.html', target: '_blank' }, 'Event terms'), '. I’ve read the ',
           h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy text'), '.'),
-        checkbox('matching', currentTexts() && !!p.matching_consent_at, 'I give Rites Studio explicit consent to use my gender, who I’m open to dating (which can reveal my sexual orientation) and my answers, including those on drugs, smoking and alcohol, to match me at Date or Die. Guests who fit me see my number on their list, which tells them I’m open to dating them. I can withdraw this at any time in My account.'),
+        checkbox('matching', currentTexts() && !!p.matching_consent_at, 'I give Rites Studio explicit consent to use my gender (including whether I’m cis, trans or non-binary), who I’m open to dating (which can reveal my sexual orientation) and my answers, including those on drugs, smoking and alcohol, to match me at Date or Die. Guests who fit me see my number on their list, which tells them I’m open to dating them. I can withdraw this at any time in My account.'),
         checkbox('news', !!p.news_opt_in_at, 'Email me about future Date or Die nights. (Optional)')));
     },
 
     about() {
       if (!consentDone()) return redirect('/consent');
       const p = profile();
-      const describe = field('In your own words', h('input', { name: 'gender_text', maxLength: 60, value: p.gender_text ?? '' }));
-      describe.hidden = p.gender !== 'self_describe';
       return screen('About you', null,
         form(me.ticket ? 'Save' : 'Continue', async (f) => {
           const first_name = f.elements.first_name.value.trim();
           const gender = f.elements.gender.value;
-          const gender_text = gender === 'self_describe' ? f.elements.gender_text.value.trim() : null;
           const open_to = [...f.querySelectorAll('[name=open_to]:checked')].map((i) => i.value);
           const [a, lo, hi] = ['age', 'age_min', 'age_max'].map((n) => age(f, n));
           if (!first_name) return 'Enter your first name.';
@@ -245,20 +242,19 @@
           if (a < 18) return 'Date or Die is 18+.';
           if (!(a <= 99)) return 'Check your age.';
           if (!gender) return 'Pick your gender.';
-          if (gender === 'self_describe' && !gender_text) return 'Describe your gender in your own words.';
           if (!open_to.length) return 'Pick at least one under “Open to dating”.';
           if (!(lo >= 18 && hi <= 99 && lo <= hi)) return 'Check your preferred age range: 18 or older, lowest first.';
           const [from, to] = ageGroup(a);
           if (lo < from || hi > to) return `Your age range can go from ${from} to ${to}. ${ageRule}`;
-          await save({ first_name, age: a, gender, gender_text, open_to, age_min: lo, age_max: hi });
+          await save({ first_name, age: a, gender, open_to, age_min: lo, age_max: hi });
           go(nextStep());
         },
         field('First name', h('input', { name: 'first_name', autocomplete: 'given-name', maxLength: 60, value: p.first_name ?? '' })),
         field('Your age', number('age', p.age),
           'We check ID at the door. Wrong age or a fake identity means no entry, no refund, and no future nights.'),
         h('fieldset', {}, h('legend', {}, 'Your gender'),
-          Object.entries(genders).map(([k, v]) => choice('radio', 'gender', k, v, p.gender === k,
-            () => { describe.hidden = k !== 'self_describe'; })), describe),
+          Object.entries(genders).map(([k, v]) => choice('radio', 'gender', k, v, p.gender === k)),
+          h('p', { class: 'hint' }, 'Cis means your gender is the one you were given at birth. We use this to match you and never print it next to your number. But someone who is open to one group only will know that everyone on their list is in it.')),
         h('fieldset', {}, h('legend', {}, 'Open to dating'),
           Object.entries(genders).map(([k, v]) => choice('checkbox', 'open_to', k, v, p.open_to?.includes(k)))),
         h('fieldset', { class: 'range' }, h('legend', {}, 'Preferred age range'),
@@ -392,7 +388,7 @@
         h('span', { class: 'label' }, label), h('span', {}, value),
         struck?.map((s) => h('span', { class: 'struck' }, s))));
       const list = h('ul', { class: 'review' },
-        row('/about', 'About you', `${p.first_name}, ${p.age}, ${p.gender === 'self_describe' ? p.gender_text : genders[p.gender]}`),
+        row('/about', 'About you', `${p.first_name}, ${p.age}, ${genders[p.gender]}`),
         row('/about', 'Open to dating', `${p.open_to.map((g) => genders[g]).join(', ')}, ${p.age_min} to ${p.age_max}`),
         row('/selfie', 'Selfie', h('img', { class: 'thumb', src: me.selfieUrl, alt: 'Your selfie' })),
         questions.map((q, i) => row(`/q/${i + 1}`, q.topic || q.text, q.options[p.answers[q.id]], p.strikes[q.id]?.map((k) => q.options[k]))));
@@ -449,7 +445,7 @@
         'We erase your gender, your 13 answers and who you’re open to dating. Without them we can’t match you, and an unpaid place is released. Your account stays.',
         me.ticket?.status === 'paid' && h('p', { class: 'warning' }, 'You have a paid ticket. Until 48 hours before the night you can choose a full refund, or come for the party only. For a refund, email ', privacyMail(), '.'),
         form('Withdraw and erase', async () => {
-          await save({ matching_consent_at: null, gender: null, gender_text: null });
+          await save({ matching_consent_at: null, gender: null });
           me = await api.loadMe();
           go('/me');
         }), link('/me', 'Keep everything', 'quiet'));
@@ -501,6 +497,10 @@
     none: 'We can’t see a face. Uncover the camera and find some light.',
     many: 'We see more than one face. Just you, please.',
     far: 'Come a little closer, with your whole face in the picture.',
+    off: 'Move your face to the middle.',
+    dark: 'Too dark. Turn towards a light.',
+    bright: 'Too bright. Turn away from the light.',
+    blurry: 'The picture is blurry. Hold still, and wipe the lens if it stays.',
   };
   const cameraProblem = (err) => {
     if (err.name === 'NotAllowedError') return 'We need your camera for this. Allow it in your browser settings, then try again.';

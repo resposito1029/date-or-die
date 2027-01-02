@@ -56,8 +56,8 @@ try {
   await h1('About you');
   await page.getByLabel('First name').fill('Sam'); await page.getByLabel('Your age').fill('17');
   await next('Continue'); await page.getByText('Date or Die is 18+.').waitFor();
-  await page.getByLabel('Your age').fill('31'); await page.getByRole('radio', { name: 'Non-binary' }).check({ force: true });
-  await page.getByRole('checkbox', { name: 'Woman' }).check({ force: true }); await page.getByRole('checkbox', { name: 'Man', exact: true }).check({ force: true });
+  await page.getByLabel('Your age').fill('31'); await page.getByRole('radio', { name: 'Non-binary, assigned female at birth' }).check({ force: true });
+  await page.getByRole('checkbox', { name: 'Trans woman' }).check({ force: true }); await page.getByRole('checkbox', { name: 'Non-binary, assigned female at birth' }).check({ force: true });
   await page.getByLabel('Min').fill('40'); await page.getByLabel('Max').fill('28');
   await next('Continue'); await page.getByText('lowest first').waitFor();
   await page.getByLabel('Min').fill('21'); await page.getByLabel('Max').fill('38');
@@ -71,12 +71,18 @@ try {
   await page.addScriptTag({ url: '/tests/drawn-face.js' }); // a cartoon in front of the camera, read by the real face check
   assert.equal(await page.locator('input[type=file]').count(), 0, 'no uploads');
   const camera = (look) => page.evaluate((l) => window.drawFace(l), look);
-  const says = (t) => page.getByText(t).waitFor({ timeout: 30000 });
+  const says = (t) => page.getByText(t).waitFor({ timeout: 12000 });
   const noSelfie = async (why) => { await page.waitForTimeout(1200); assert.equal(await page.getByAltText('Your selfie').isVisible(), false, why); };
   await camera({ blocked: true }); await next('Open camera'); await says('We can’t see a face.');
   await noSelfie('a blocked camera never gives a selfie'); await shot('3a-blocked');
   await next('Continue'); await page.getByText('No selfie yet.').waitFor();
   await camera({ size: 0.25 }); await says('Come a little closer'); await camera({ two: true }); await says('more than one face');
+  for (const [look, words] of [[{ size: 0.6, side: 180 }, 'to the middle'], [{ blur: 9 }, 'is blurry'], [{ light: 0.2 }, 'Too dark'], [{ light: 2.2 }, 'Too bright']]) {
+    await camera({}); await says('Now blink.');
+    await camera(look); await says(words); if (words === 'is blurry') await shot('3e-blurry');
+    await camera({ ...look, mouth: 2 }); await page.waitForTimeout(500); await camera(look); await noSelfie(`an unclear picture never becomes the selfie: ${words}`);
+    await camera({ blocked: true }); await says('We can’t see a face.'); // start over
+  }
   await camera({}); await says('Now blink.'); await noSelfie('a still face never gives a selfie'); await shot('3c-blink');
   await camera({ eyes: 0 }); await noSelfie('closed eyes are not the selfie');
   await camera({}); await page.getByAltText('Your selfie').waitFor({ timeout: 30000 });
@@ -136,8 +142,8 @@ try {
   await page.goto(base + '#me'); await h1('Log in');
 
   await page.addInitScript(() => { window.DEMO_GUESTS = [
-    { user_id: '1', ticket_id: 't1', email: 'a@example.com', first_name: '=Sam', age: 31, gender: 'woman', open_to: ['man', 'non_binary'], age_min: 28, age_max: 38, price_cents: null, status: 'reserved' },
-    { user_id: '3', ticket_id: 't3', email: 'banned@example.com', first_name: 'Max', age: 40, gender: 'man', open_to: ['woman'], age_min: 28, age_max: 48, price_cents: 2500, status: 'paid', news_opt_in_at: '2027-01-06T10:00:00Z', banned: true },
+    { user_id: '1', ticket_id: 't1', email: 'a@example.com', first_name: '=Sam', age: 31, gender: 'trans_woman', open_to: ['cis_man', 'nb_afab'], age_min: 28, age_max: 38, price_cents: null, status: 'reserved' },
+    { user_id: '3', ticket_id: 't3', email: 'banned@example.com', first_name: 'Max', age: 40, gender: 'cis_man', open_to: ['cis_woman'], age_min: 28, age_max: 48, price_cents: 2500, status: 'paid', news_opt_in_at: '2027-01-06T10:00:00Z', banned: true },
     { user_id: '2', email: 'b@example.com', open_to: [], news_opt_in_at: '2027-01-06T10:00:00Z' }]; });
   await page.goto(base + 'organiser.html'); await page.getByText('2 signed up, 1 paid, 1 not finished.').waitFor();
   await next('Mark paid'); await page.getByText('2 signed up, 2 paid').waitFor(); assert.equal(await page.getByText('Paid €25').count(), 2);

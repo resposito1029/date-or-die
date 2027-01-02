@@ -17,10 +17,11 @@
     oval(320, 425 + mouth * 8, 46, 13 + mouth * 22, '#b0554f'); oval(320, 425 + mouth * 8, 36, 2 + mouth * 18, '#501818');
   };
   const draw = () => {
-    x.resetTransform(); x.fillStyle = look.blocked ? '#000' : '#778899'; x.fillRect(0, 0, 640, 640);
+    x.resetTransform(); x.filter = 'none'; x.fillStyle = look.blocked ? '#000' : '#778899'; x.fillRect(0, 0, 640, 640);
     if (look.blocked) return;
     const size = look.two ? 0.5 : look.size ?? 1;
-    for (const at of look.two ? [0, 320] : [320 - 320 * size]) { x.setTransform(size, 0, 0, size, at, 320 - 320 * size); face(look); }
+    x.filter = `blur(${look.blur ?? 0}px) brightness(${look.light ?? 1})`;
+    for (const at of look.two ? [0, 320] : [320 - 320 * size + (look.side ?? 0)]) { x.setTransform(size, 0, 0, size, at, 320 - 320 * size); face(look); }
   };
   setInterval(draw, 40); // keeps frames coming, like a camera
   window.drawFace = (next) => { look = next; draw(); };
