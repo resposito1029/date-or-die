@@ -26,6 +26,7 @@
     async organiserSetPaid(id, paid) { Object.assign(window.DEMO_GUESTS.find((g) => g.ticket_id === id), paid ? { status: 'paid', price_cents: 2500 } : { status: 'reserved', price_cents: null }); },
     async organiserSelfie(id) { return window.DEMO_SELFIES?.[id] ?? null; },
     async organiserFits() { return (window.DEMO_GUESTS ?? []).filter((g) => g.status).map((g) => ({ user_id: g.user_id, fits: 5, fits_paid: 2 })); },
+    async organiserMatches() { return window.DEMO_MATCHES ?? []; },
     async doorGuests() { if (!window.DEMO_DOOR) throw new Error('door_only'); return structuredClone(window.DEMO_DOOR); },
     async doorCheckIn(id, photos) {
       const g = window.DEMO_DOOR.find((x) => x.ticket_id === id);

@@ -80,6 +80,7 @@
     async doorCheckIn(ticket, photos) { return must(await sb.rpc('door_check_in', { ticket, photos })); },
 
     async organiserFits() { return must(await sb.rpc('organiser_fits')); },
+    async organiserMatches() { return must(await sb.rpc('organiser_matches')); },
     async myNight() { return must(await sb.rpc('my_night')); },
     async myTap(other, say) { return must(await sb.rpc('my_tap', { other, say })); },
     async myAnswer(yes) { return must(await sb.rpc('my_answer', { yes })); },

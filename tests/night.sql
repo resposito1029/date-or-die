@@ -53,6 +53,8 @@ select t.fails($$select public.my_tap(2, 'yes')$$, 'hunt_closed', 'no taps befor
 
 select t.login('org@x');
 select public.game_next('hunt', 'wait');
+select t.ok((select count(*) >= 125 and bool_and(partner is null) and bool_and(state in ('in', 'not_in')) from public.organiser_matches()), 'backup list: works before the hunt');
+create temp table before as select * from public.organiser_matches();
 \timing on
 select public.game_next('hunt', 'intro');
 \timing off
@@ -67,6 +69,21 @@ select level, count(*) from private.players group by 1 order by 1;
 select min(n), percentile_disc(.5) within group (order by n) median, max(n), count(*) filter (where n < 3) short from
   (select count(r.a) n from private.players p left join private.pairs r on r.fits and p.user_id in (r.a, r.b) group by p.user_id) x;
 select user_id, number into temp who from private.players; grant select on who to authenticated;
+set role authenticated;
+select t.login('org@x');
+\timing on
+create temp table backup as select * from public.organiser_matches();
+\timing off
+reset role;
+select t.ok((select bool_and(jsonb_array_length(b.matches) = (select count(*) from private.pairs r where r.fits and b.user_id in (r.a, r.b))) from backup b join private.players p using (user_id)), 'backup list: everyone has the same names as in the game');
+select t.ok((select bool_and(m.value ->> 'user_id' <> b.user_id::text) and count(*) > 0 from backup b cross join jsonb_array_elements(b.matches) m), 'backup list: nobody matches themselves');
+select t.ok((select count(*) = 0 from backup b cross join jsonb_array_elements(b.matches) m where b.matches::text ~ 'tap|yes'), 'backup list: no taps');
+select t.ok((select count(*) > 0 from before x join private.players p using (user_id) cross join jsonb_array_elements(x.matches) m where not (m.value ->> 'wide')::boolean)
+  and not exists (select 1 from before x join private.players p using (user_id) cross join jsonb_array_elements(x.matches) m join private.players o on o.user_id = (m.value ->> 'user_id')::uuid
+    where not (m.value ->> 'wide')::boolean and not exists (select 1 from private.pairs r where r.fits and r.a = least(p.user_id, o.user_id) and r.b = greatest(p.user_id, o.user_id))), 'backup list: the one made before the hunt holds up');
+set role authenticated; select t.as_user(1);
+select t.fails('select * from public.organiser_matches()', 'organisers_only', 'guests cannot open the backup list');
+reset role;
 
 -- Everyone talks to a few people on their list. Yes chance is a parameter.
 create function t.play(chance float, talks int) returns void language plpgsql security definer as $$
@@ -100,6 +117,9 @@ select t.as_user(y) from m3; select t.ok((select public.my_night() @> jsonb_buil
 select t.fails($$select public.my_tap((select x from m3), 'no')$$, 'taken', 'a couple stands until the temple');
 select t.as_user(z) from m3; select t.ok((select t.item(x) ->> 'taken' = 'true' and not t.item(x) ? 'partner' from m3), 'others see the number crossed out, not with whom');
 select t.fails($$select public.my_tap((select x from m3), 'yes')$$, 'taken', 'nobody can tap a crossed-out number');
+select t.login('org@x');
+select t.ok((select g.state = 'paired' and o.number = y from m3 join public.organiser_matches() g on g.number = x join public.organiser_matches() o on o.user_id = g.partner), 'backup list: a new couple shows at once');
+select t.as_user(z) from m3;
 select t.fails($$select public.my_tap((select number from public.tickets limit 1), 'perhaps')$$, '', 'only yes, maybe and no');
 reset role;
 select t.play(.3, 120);
@@ -124,6 +144,8 @@ reset role;
 select count(*) couples_after_hunt1 from private.couples;
 select t.ok((select count(*) = count(distinct x) from (select a x from private.couples union all select b from private.couples) z), 'nobody is in two couples');
 set role authenticated;
+select t.login('org@x');
+select t.ok((select count(*) from public.organiser_matches() where state = 'matched') = (select count(*) * 2 from public.game_board() b cross join jsonb_array_elements(b -> 'couples')), 'backup list: same couples as the board');
 
 -- First couple: one no. Second: both yes. Third: silence.
 reset role;

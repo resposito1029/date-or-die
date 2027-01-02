@@ -1,7 +1,7 @@
 // Clicks through the whole sign-up on a phone-sized screen, on the demo API.
 // CHROME=/path/to/chrome node tests/browser.mjs [screenshot folder]   (needs playwright-core). The camera is a drawn face.
 import { createServer } from 'node:http';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 const root = new URL('..', import.meta.url).pathname;
@@ -140,13 +140,23 @@ try {
   await page.addInitScript(() => { window.DEMO_GUESTS = [
     { user_id: '1', ticket_id: 't1', email: 'a@example.com', first_name: '=Sam', age: 31, gender: 'trans_woman', open_to: ['cis_man', 'nb_afab'], age_min: 28, age_max: 38, price_cents: null, status: 'reserved' },
     { user_id: '3', ticket_id: 't3', email: 'banned@example.com', first_name: 'Max', age: 40, gender: 'cis_man', open_to: ['cis_woman'], age_min: 28, age_max: 48, price_cents: 2500, status: 'paid', news_opt_in_at: '2027-01-06T10:00:00Z', banned: true },
-    { user_id: '2', email: 'b@example.com', open_to: [], news_opt_in_at: '2027-01-06T10:00:00Z' }]; });
-  await page.goto(base + 'organiser.html'); await page.getByText('2 signed up, 1 paid, 1 not finished.').waitFor();
-  await next('Mark paid'); await page.getByText('2 signed up, 2 paid').waitFor(); assert.equal(await page.getByText('Paid €25').count(), 2);
+    { user_id: '4', ticket_id: 't4', email: 'd@example.com', first_name: '<b>Kim', age: 29, gender: 'cis_woman', open_to: ['cis_man'], age_min: 28, age_max: 48, price_cents: 2500, status: 'paid' },
+    { user_id: '2', email: 'b@example.com', open_to: [], news_opt_in_at: '2027-01-06T10:00:00Z' }];
+    window.DEMO_MATCHES = [{ user_id: '3', number: 12, checked_in: true, state: 'paired', partner: '4', matches: [{ user_id: '4', score: 800, wide: false, taken: true }, { user_id: '1', score: 300, wide: true, taken: false }] },
+      { user_id: '4', number: 2, checked_in: true, state: 'paired', partner: '3', matches: [{ user_id: '3', score: 800, wide: false, taken: true }] },
+      { user_id: '1', number: null, checked_in: false, state: 'not_in', partner: null, matches: [] }]; });
+  await page.goto(base + 'organiser.html'); await page.getByText('3 signed up, 2 paid, 1 not finished.').waitFor();
+  await next('Mark paid'); await page.getByText('3 signed up, 3 paid').waitFor(); assert.equal(await page.getByText('Paid €25').count(), 3);
   const csv = async (n) => { const [d] = await Promise.all([page.waitForEvent('download'), page.locator('.list button').nth(n).click()]); return readFileSync(await d.path(), 'utf8').replace('\ufeff', ''); };
   assert.equal(await csv(0), '"Email","First name","Said yes on"\r\n"b@example.com","","2027-01-06"', 'news list: only who ticked it, nobody banned');
-  assert.equal(await csv(2), '"Email","First name"\r\n"a@example.com","\'=Sam"', 'ticket holders');
+  assert.equal(await csv(2), '"Email","First name"\r\n"a@example.com","\'=Sam"\r\n"d@example.com","<b>Kim"', 'ticket holders');
   assert.ok(await page.locator('.list button').nth(1).isDisabled(), 'an empty list has nothing to export'); await shot('7-organiser');
+  await page.getByText('Number 12. Found each other, waiting for the bell: 2 <b>Kim').waitFor(); await page.getByText('Matches: 2 <b>Kim, =Sam (wider)').waitFor();
+  await page.getByLabel('Find a name or number').fill('2'); assert.equal(await page.locator('.matches:visible').count(), 1, 'number 2 is not number 12');
+  const [copy] = await Promise.all([page.waitForEvent('download'), next('Save a copy of all matches')]);
+  const paper = readFileSync(await copy.path(), 'utf8');
+  assert.ok(paper.includes('&lt;b&gt;Kim') && !paper.includes('<b>') && !paper.includes('@example.com') && !/<script|src=|href=/.test(paper), 'the copy is plain, safe and without emails');
+  if (shots) writeFileSync(shots + '/matches-copy.html', paper);
 
   await page.goto(base + 'checkin.html'); await h1('Door staff only');
   await page.addInitScript(() => {

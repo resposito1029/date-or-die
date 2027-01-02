@@ -29,6 +29,7 @@ To pass a ticket to a friend: once the friend has signed up, press "Undo paid" f
 
 - Bobby presses two buttons on `/crew.html`: "Start the intro" and "Open the garden". After that the clock runs by itself. Every open page keeps it running, so leave at least the hut screen open.
 - A hunt ends after 30 (second: 20) minutes, or earlier once enough couples are made. Over both hunts at most 40% of the players end in a couple: 125 guests is 25 couples, of which at most 18 (30%) in the first hunt. The cutoffs are in `private.early_bell`.
+- If phones or signal fail: `/organiser.html` shows every guest's status and matches, and "Save a copy" downloads them as one file that opens without internet. Save it when check-in closes and again when the hunt starts. Delete it within 30 days.
 - Rehearsal: mark friends as paid, check them in, play, then "Clear a rehearsal" on `/crew.html`. That also checks everyone out.
 - Lists, taps and couples are erased 30 days after the night (pg_cron, `erase-old-nights`). Totals and unnamed feedback stay.
 
