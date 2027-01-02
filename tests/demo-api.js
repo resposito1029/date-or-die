@@ -1,11 +1,17 @@
 // In-memory stand-in for js/api.js, for the browser tests. Nothing is stored or sent.
 (() => {
   const price = { tier: 'early', price_cents: 2500 };
+  let account = {}; // email and password
   let me = null, selfie = null, ticket = null, profile = null;
   const url = (b) => (b ? URL.createObjectURL(b) : null);
   window.DOD_API = {
     async sendCode() {},
     async verifyCode(email) { me = { email }; },
+    async signIn(email, password) {
+      if (email !== account.email || password !== account.password) throw new Error('Invalid login credentials');
+      me = { email };
+    },
+    async setPassword(password) { account = { email: me.email, password }; },
     async signOut() { me = null; },
     async loadMe() { return me && { email: me.email, profile, ticket, price: ticket && price, selfieUrl: url(selfie) }; },
     async saveProfile(patch) {

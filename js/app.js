@@ -44,6 +44,9 @@
     const known = Object.keys(messages).find((k) => text.includes(k));
     if (known) return messages[known];
     if (/rate limit|security purposes/i.test(text)) return 'Too many tries. Wait a minute, then try again.';
+    if (/invalid login credentials/i.test(text)) return 'Wrong email or password. You can set a new password below.';
+    if (err?.code === 'weak_password') return 'That password is too easy to guess. Try a longer one.';
+    if (/reauthenticat/i.test(text)) return 'To change your password, log out first. Then choose “Forgot your password” on the log in page.';
     if (/expired|invalid/i.test(text) && /token|otp/i.test(text)) return 'That code is wrong or expired. Ask for a new one.';
     console.error(err);
     return 'That didn’t work. Check your connection and try again.';
@@ -82,6 +85,20 @@
   };
   const number = (name, value) =>
     h('input', { name, type: 'number', inputMode: 'numeric', min: 18, max: 99, value: value ?? '' });
+  const validEmail = (email) => /^\S+@\S+\.\S+$/.test(email);
+  const emailInput = () => h('input', { name: 'email', type: 'email', autocomplete: 'username', value: loginEmail });
+  const minPassword = 10; // keep the same as Supabase, Authentication, minimum password length
+  const showPassword = (input) => h('label', { class: 'tick' },
+    h('input', { type: 'checkbox', onchange: (e) => { input.type = e.target.checked ? 'text' : 'password'; } }), h('span', {}, 'Show password'));
+  const askEmail = (title, intro, ...links) => {
+    const email = emailInput();
+    return screen(title, intro, form('Send me a code', async () => {
+      loginEmail = email.value.trim();
+      if (!validEmail(loginEmail)) return 'Enter your email address.';
+      await api.sendCode(loginEmail);
+      go('/code');
+    }, field('Email', email)), ...links);
+  };
   const age = (f, name) => { const n = Number(f.elements[name].value); return Number.isInteger(n) ? n : NaN; };
 
   // ---- screens
@@ -93,7 +110,7 @@
           cfg.nightDate && h('p', { class: 'when' }, cfg.nightDate, cfg.nightHours && h('span', {}, `Starts ${cfg.nightHours.split(' to ')[0]}`)),
           h('p', { class: 'lede' }, 'Tired of dating apps? Take your fate into your own hands.'),
           h('p', { class: 'body' }, 'Date or Die is a high stakes dating game for singles of all orientations and identities. The game is played in person, once a month in De Fik Garden in Amsterdam. Most will not make it out alive, but the afterlife is just as fun.'),
-          link(me ? nextStep() : '/login', me ? 'Continue' : 'Sign up', 'primary'),
+          link(me ? nextStep() : '/join', me ? 'Continue' : 'Sign up', 'primary'),
           !me && link('/login', 'Log in', 'quiet')),
         h('section', {},
           h('h2', {}, 'What it is'),
@@ -138,21 +155,31 @@
               ['What if something feels off?', ['You can say no at any point. No means no, and silence means no. Tell anyone on staff and we act on it. Anyone in violation of our ',
                 h('a', { href: 'terms.html#guidelines' }, 'participation guidelines'), ' will be banned from future events.']],
             ].map(([t, d]) => h('div', {}, h('h3', {}, t), h('p', {}, d)))),
-          !me && link('/login', 'Sign up', 'primary'),
+          !me && link('/join', 'Sign up', 'primary'),
           !cfg.paymentLinks.early && h('p', { class: 'hint' }, 'Tickets aren’t on sale yet. We’ll email you when they are.')));
     },
 
     login() {
-      const email = h('input', { name: 'email', type: 'email', autocomplete: 'email', value: loginEmail });
-      return screen('Your email', 'New or returning, it’s the same step. No password.',
-        form('Send me a code', async () => {
-          const value = email.value.trim();
-          if (!/^\S+@\S+\.\S+$/.test(value)) return 'Enter your email address.';
-          loginEmail = value;
-          await api.sendCode(value);
-          go('/code');
-        }, field('Email', email)));
+      const email = emailInput();
+      const password = h('input', { name: 'password', type: 'password', autocomplete: 'current-password' });
+      return screen('Log in', null,
+        form('Log in', async () => {
+          loginEmail = email.value.trim();
+          if (!validEmail(loginEmail)) return 'Enter your email address.';
+          if (!password.value) return 'Enter your password.';
+          await api.signIn(loginEmail, password.value);
+          me = await api.loadMe();
+          go(nextStep());
+        }, field('Email', email), field('Password', password), showPassword(password)),
+        link('/reset', 'Forgot your password, or don’t have one yet?', 'quiet'),
+        link('/join', 'New here? Sign up', 'quiet'));
     },
+
+    // Signing up and resetting are the same steps: prove the email is yours, then choose a password.
+    join: () => askEmail('Sign up', 'We email you a code to check it’s you. Then you choose a password.',
+      link('/login', 'Already signed up? Log in', 'quiet')),
+    reset: () => askEmail('Set a new password', 'We email you a code to check it’s you. Then you choose a new password.',
+      link('/login', 'Back to log in', 'quiet')),
 
     code() {
       if (!loginEmail) return redirect('/login');
@@ -163,9 +190,22 @@
           if (token.length < 6) return 'Enter the code from the email.';
           await api.verifyCode(loginEmail, token);
           me = await api.loadMe();
-          go(nextStep());
+          go('/password');
         }, field('Code', code)),
-        link('/login', 'Use another email or get a new code', 'quiet'));
+        link('/reset', 'Use another email or get a new code', 'quiet'));
+    },
+
+    password() {
+      const password = h('input', { name: 'password', type: 'password', autocomplete: 'new-password' });
+      return screen('Choose a password', 'You log in with this from now on, also on the night.',
+        form('Save password', async () => {
+          if (password.value.length < minPassword) return `Use at least ${minPassword} characters.`;
+          await api.setPassword(password.value);
+          go(nextStep());
+        },
+        // Tells password managers which account this is.
+        h('input', { type: 'email', name: 'username', autocomplete: 'username', value: me.email, readOnly: true, hidden: true }),
+        field('Password', password, `At least ${minPassword} characters. Use one you don’t use anywhere else.`), showPassword(password)));
     },
 
     consent() {
@@ -363,6 +403,7 @@
           }) }, p.news_opt_in_at ? 'Stop emails about future nights' : 'Email me about future nights'),
           me.profile && h('button', { type: 'button', onclick: download }, 'Download my data'),
           p.matching_consent_at && link('/withdraw', 'Withdraw matching consent'),
+          link('/password', 'Change my password'),
           h('button', { type: 'button', onclick: attempt(async () => { await api.signOut(); me = null; go(''); }) }, 'Log out'),
           link('/delete', 'Delete my account', 'danger')),
         status);
@@ -433,12 +474,12 @@
     return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/jpeg', 0.85));
   };
 
-  const open = new Set(['', 'login', 'code', 'deleted']);
+  const open = new Set(['', 'login', 'join', 'reset', 'code', 'deleted']);
   const render = () => {
     const [name, arg] = location.hash.slice(1).split('-');
     const known = Object.hasOwn(screens, name) ? name : '';
     if (!me && !open.has(known)) return redirect('/login');
-    if (me && known === 'login') return redirect(nextStep());
+    if (me && ['login', 'join', 'reset'].includes(known)) return redirect(nextStep());
     stopCamera();
     const view = screens[known](arg);
     if (!view) return;
@@ -454,7 +495,7 @@
     const expired = /error_description/.test(location.hash);
     try { me = await api.loadMe(); } catch (err) { console.error(err); }
     window.addEventListener('hashchange', render);
-    if (fromEmail) history.replaceState(null, '', location.pathname + location.search + toHash(me ? nextStep() : '/login'));
+    if (fromEmail) history.replaceState(null, '', location.pathname + location.search + toHash(me ? '/password' : '/reset')); // the emailed link does what the code does
     render();
     if (expired && !me) main.querySelector('.error').textContent = 'That link has expired. Ask for a new one.';
   })();

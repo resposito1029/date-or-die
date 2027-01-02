@@ -13,14 +13,14 @@ Sign-up site, Phase 1. Static pages on GitHub Pages, data in Supabase (Frankfurt
 | Door check-in | `/checkin.html`, for organisers and door staff |
 | Door staff | `door_staff` table, see below |
 
-Door staff log in on the site once with their own email. Then: `insert into door_staff select id, '2027-02-15 00:00+01' from auth.users where email = '...';`. Their access ends at that time. They see name, age, selfie, ticket status and photo answer, no emails or answers.
+Door staff sign up on the site once with their own email. Then: `insert into door_staff select id, '2027-02-15 00:00+01' from auth.users where email = '...';`. Their access ends at that time. They see name, age, selfie, ticket status and photo answer, no emails or answers.
 
 To pass a ticket to a friend: once the friend has signed up, press "Undo paid" for the first guest, then "Mark paid" for the friend.
 
 ## Before launch
 
 1. Apply `supabase/migrations/` to the Supabase project.
-2. Supabase, Authentication: set Site URL and redirect URL to `https://dateordie.org`, connect an email provider (custom SMTP), and add `{{ .Token }}` next to `{{ .ConfirmationURL }}` in both the "Magic link" and "Confirm signup" templates, so emails carry the code and the link.
+2. Supabase, Authentication: set Site URL and redirect URL to `https://dateordie.org`, connect an email provider (custom SMTP), and add `{{ .Token }}` next to `{{ .ConfirmationURL }}` in both the "Magic link" and "Confirm signup" templates, so emails carry the code and the link. Set the minimum password length to 10 (same as `minPassword` in `js/app.js`).
 3. Bobby logs in once, then add the organiser: `insert into organisers select id from auth.users where email = '...';`. Guest list: `/organiser.html`.
 4. Paste both payment links in `js/config.js`. Payments are ticked off by hand in the guest list.
 5. Before selling tickets: add the business address, VAT number, date and door time to the terms, and set `nightDate` in `js/config.js`. When a text changes, set a new `termsVersion`: guests are then asked for consent again.

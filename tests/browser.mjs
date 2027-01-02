@@ -37,10 +37,15 @@ try {
   for (const x of ['.when', '.hero .primary']) assert.ok(await page.locator(x).evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), `${x} is below the fold`);
   await page.unroute('**/js/config.js'); await page.goto('about:blank');
   await page.goto(base); await h1('Date or Die'); await page.evaluate(() => document.fonts.ready); await shot('1-landing');
-  await page.goto(base + '#me'); await h1('Your email'); // not logged in
+  await page.goto(base + '#me'); await h1('Log in'); // not logged in
+  await next('Log in'); await page.getByText('Enter your email address.').waitFor();
+  await page.goto(base); await page.getByRole('link', { name: 'Sign up' }).first().click(); await h1('Sign up');
   await next('Send me a code'); await page.getByText('Enter your email address.').waitFor();
   await page.getByLabel('Email').fill('a@example.com'); await next('Send me a code');
   await h1('Check your email'); await page.getByLabel('Code').fill('123456'); await next('Continue');
+  await h1('Choose a password'); await page.getByLabel('Password', { exact: true }).fill('short'); await next('Save password');
+  await page.getByText('Use at least 10 characters.').waitFor(); await shot('1b-password');
+  await page.getByLabel('Password', { exact: true }).fill('a long enough one'); await next('Save password');
 
   await h1('Before we start');
   const boxes = page.getByRole('checkbox');
@@ -97,13 +102,21 @@ try {
   await page.getByRole('link', { name: /^Kids/ }).click(); await page.getByRole('radio', { name: 'No', exact: true }).check({ force: true }); await next('Save');
   await h1('Your answers'); await next('Finish sign-up');
   await h1('Hello, Sam'); await page.getByText('€25', { exact: true }).waitFor(); await shot('6-account');
+  await next('Log out'); await page.getByRole('link', { name: 'Log in' }).click(); await h1('Log in');
+  await page.getByLabel('Email').fill('a@example.com'); await page.getByLabel('Password', { exact: true }).fill('wrong'); await next('Log in');
+  await page.getByText('Wrong email or password.').waitFor(); await shot('6b-login');
+  await page.getByRole('link', { name: /^Forgot your password/ }).click(); await h1('Set a new password'); await next('Send me a code');
+  await page.getByLabel('Code').fill('123456'); await next('Continue');
+  await page.getByLabel('Password', { exact: true }).fill('another long one'); await next('Save password'); await h1('Hello, Sam');
+  await next('Log out'); await page.getByRole('link', { name: 'Log in' }).click();
+  await page.getByLabel('Password', { exact: true }).fill('another long one'); await next('Log in'); await h1('Hello, Sam');
   await page.getByRole('link', { name: 'Withdraw matching consent' }).click(); await next('Withdraw and erase');
   await h1('Hello, Sam'); assert.equal(await page.getByText('€25').count(), 0);
   await page.goto(base + '#consent'); // consent is asked afresh
   assert.equal(await page.getByRole('checkbox').nth(1).isChecked(), false, 'withdrawn consent starts unticked');
   await page.goto(base + '#me'); await h1('Hello, Sam');
   await page.getByRole('link', { name: 'Delete my account' }).click(); await next('Delete everything'); await h1('You’re gone');
-  await page.goto(base + '#me'); await h1('Your email');
+  await page.goto(base + '#me'); await h1('Log in');
 
   await page.addInitScript(() => { window.DEMO_GUESTS = [
     { user_id: '1', ticket_id: 't1', email: 'a@example.com', first_name: '=Sam', age: 31, gender: 'woman', open_to: ['man', 'non_binary'], age_min: 28, age_max: 38, price_cents: null, status: 'reserved' },

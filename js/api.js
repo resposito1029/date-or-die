@@ -26,6 +26,12 @@
     async verifyCode(email, token) {
       must(await sb.auth.verifyOtp({ email, token, type: 'email' }));
     },
+    async signIn(email, password) { must(await sb.auth.signInWithPassword({ email, password })); },
+    // Setting the password you already have is fine.
+    async setPassword(password) {
+      const { error } = await sb.auth.updateUser({ password });
+      if (error && error.code !== 'same_password') throw error;
+    },
     async signOut() { must(await sb.auth.signOut({ scope: 'local' })); },
 
     async loadMe() {
