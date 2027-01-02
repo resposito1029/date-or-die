@@ -98,6 +98,10 @@
   };
   const age = (f, name) => { const n = Number(f.elements[name].value); return Number.isInteger(n) ? n : NaN; };
 
+  // ---- the front page: closed sections that open on a tap
+  const fold = (title, ...body) => h('details', {}, h('summary', {}, h('h2', {}, title)), h('div', { class: 'inside' }, body));
+  const facts = (list, tag) => list.map(([t, d]) => h(tag, {}, h('h3', {}, t), h('p', {}, d)));
+
   // ---- screens
   const screens = {
     ''() {
@@ -109,49 +113,37 @@
           h('p', { class: 'body' }, 'Date or Die is a high stakes dating game for singles of all orientations and identities. The game is played in person, once a month in De Fik Garden in Amsterdam. Most will not make it out alive, but the afterlife is just as fun.'),
           link(me ? nextStep() : '/join', me ? 'Continue' : 'Sign up', 'primary'),
           !me && link('/login', 'Log in', 'quiet')),
-        h('section', {},
-          h('h2', {}, 'What it is'),
-          h('p', { class: 'body' }, 'You answer a series of questions and we rank everyone in the crowd who fits you, strongest match first. You can pursue as many as you like during the first hunt but the clock is ticking, and the bell rings early once enough couples have formed. Dating involves commitment, this game will test your ability to do so.'),
-          h('p', { class: 'body' }, 'If you don’t commit to anyone in the Dating Pool before the cutoff, you get one second chance. After that you “die”, receive your Last Rites (a free shot) and get to party in the Dead Pool, along with the rest of the dead. Who knows, your soulmate might be joining you.'),
-          h('p', { class: 'body' }, 'This is speed dating without the formality. We give you just enough time to get that first impression. Throughout the evening, if you’re lucky, you get a chance to continue your date or you can bail and join the party.')),
-        h('section', {},
-          h('h2', {}, 'How the night works'),
-          h('ol', { class: 'steps' },
-            ...[
-              ['Arrive', 'We check your ID at the door, verify you are the same person who registered, and give you a wristband and a number to wear on your front and back. Check-in closes 30 mins after the start of the event so we only match the people who actually show up.'],
-              ['Meet your matches', 'Once check-in closes, your phone shows a ranked list of numbers and each one belongs to someone in the crowd. You have half an hour at most to chat with whoever you like, and you tap yes, maybe or no in private. If you both say yes, you’re off the list for everyone else and head into the temple when the bell rings. If not, you get a second, shorter hunt.'],
-              ['Enter the temple', 'A small, intimate structure in the middle of the garden where you can talk in peace and get out of the cold. At the end of the round you split up and each decide alone. One no kills you both. That’s life, babe. Try again next time.'],
-              ['Survive the courtyard', 'Couples who commit go on one last date of 15 minutes, with the option to bail at the end. If there’s little chemistry, no one is forced to continue.'],
+        h('div', { class: 'folds' },
+          fold('What it is',
+            h('p', { class: 'body' }, 'You answer a series of questions and we rank everyone in the crowd who fits you. You can pursue as many as you like but the clock is ticking. Dating involves commitment, this game will test your ability to do so.'),
+            h('p', { class: 'body' }, 'If you don’t commit to anyone in the Dating Pool before the cutoff, you “die”, receive your Last Rites (a free shot) and get to party in the Dead Pool, along with the rest of the dead. Who knows, your soulmate might be joining you.')),
+          fold('How the night works',
+            h('ol', { class: 'steps' }, facts([
+              ['Arrive', 'We check your ID at the door and give you a wristband and a number to wear.'],
+              ['Meet your matches', 'Your phone shows a ranked list of numbers and each one belongs to someone in the crowd. Chat with whoever you like.'],
+              ['Enter the temple', 'If you both say yes, you head into a small, intimate structure in the middle of the garden where you can talk in peace. Then you each decide alone. One no kills you both. That’s life, babe.'],
+              ['Survive the courtyard', 'Couples who commit go on one last date.'],
               ['Join the party', 'However far you get, you can end the night in the Dead Pool with a DJ, a bar and everyone who died before you.'],
-            ].map(([t, d]) => h('li', {}, h('h3', {}, t), h('p', {}, d))))),
-        h('section', {},
-          h('h2', {}, 'Who it’s for'),
-          h('p', { class: 'body' }, 'Date or Die is for single people of 18 and older who would like to meet someone in person, and understand that they won’t always make a match. All orientations and identities are welcome in one shared night, and we match you by who you’re open to dating.'),
-          h('p', { class: 'body' }, 'The game pairs people one to one, so it suits you best if you’re looking to date one person at a time (even if that’s only for now).')),
-        h('section', {},
-          h('h2', {}, 'Tickets'),
-          h('ul', { class: 'points' },
-            h('li', {}, h('strong', {}, '€25'), ' for the first 40 people who pay, then ', h('strong', {}, '€30'), '. Signing up doesn’t hold the early price.'),
-            h('li', {}, 'Your ticket covers the matching, the party and your Last Rites shot, with a 0.0 version if you don’t drink.'),
-            h('li', {}, 'The Dead Pool will be indoors and mixed with non-event guests but you can always tell who came to play by their wristband.'),
-            h('li', {}, cfg.nightDate
-              ? `The first event of this monthly series will be ${cfg.nightDate}${cfg.nightHours ? `, ${cfg.nightHours},` : ''} at De Fik Garden.`
-              : 'The date of the first event in this monthly series will be announced soon.'),
-            h('li', {}, 'We don’t refund a change of mind, but you can pass your ticket to a friend up to 48 hours before. If we cancel, you get your money back.'))),
-        h('section', {},
-          h('h2', {}, 'Questions'),
-          h('div', { class: 'steps' },
-            ...[
-              ['What if I don’t get a match?', 'You go straight to the party, along with most of the people you came to meet. We do our best to find you a match, but the date is up to you and the other person. You can only pay once at least three people on the list fit you. If too many of them don’t show up, we widen your list a little: your age range first, then smoking, drugs and nightlife, then kids. Never the gender you’re open to.'],
+            ], 'li'))),
+          fold('Who it’s for',
+            h('p', { class: 'body' }, 'Date or Die is for single people of 18 and older who would like to meet someone in person, and understand that they won’t always make a match. The game pairs people one to one, and we match you by who you’re open to dating.')),
+          fold('Tickets',
+            h('ul', { class: 'points' },
+              h('li', {}, h('strong', {}, '€25'), ' for the first 40 people who pay, then ', h('strong', {}, '€30'), '. Signing up doesn’t hold the early price.'),
+              h('li', {}, 'Your ticket covers the matching, the party and your Last Rites shot, with a 0.0 version if you don’t drink.'),
+              cfg.nightDate && h('li', {}, `${cfg.nightDate}${cfg.nightHours ? `, ${cfg.nightHours},` : ''} at De Fik Garden.`),
+              h('li', {}, 'We don’t refund a change of mind, but you can pass your ticket to a friend up to 48 hours before. If we cancel, you get your money back.'))),
+          fold('Questions',
+            h('div', { class: 'steps' }, facts([
               ['Can I come with a friend?', 'Yes, but you each need your own profile and ticket. (If your answers fit, we might match you with each other.)'],
-              ['What do my matches see?', 'Your number on a ranked list. Being on someone’s list does tell them that you’re open to dating them. We never show anyone your answers. Your selfie is only for the organizers and door staff, to check that it’s you.'],
-              ['Is there an age limit?', '18 and older, with a valid photo ID. You choose the age range you’re open to.'],
-              ['What if I’m late?', 'If you arrive after check-in closes, you miss the matching but you can still join the party. There are no refunds for late arrivals.'],
-              ['Will there be photos?', 'There may be event photography. We only photograph you so you can be recognized if you said yes when you signed up. You can change your answer at any time in your account.'],
-              ['What if it rains?', 'Part of the night is outdoors and it’s February, so dress for cold and rain. We carry on in bad weather, unless it isn’t safe.'],
-              ['What if something feels off?', ['You can say no at any point. No means no, and silence means no. Tell anyone on staff and we act on it. Anyone in violation of our ',
+              ['What do my matches see?', 'Your number on a ranked list, which tells them that you’re open to dating them. We never show anyone your answers.'],
+              ['What if I’m late?', 'Check-in closes 30 mins after the start of the event. After that you miss the matching but you can still join the party.'],
+              ['Will there be photos?', 'We only photograph you so you can be recognized if you said yes when you signed up.'],
+              ['What if it rains?', 'Part of the night is outdoors and it’s February, so dress for cold and rain.'],
+              ['What if something feels off?', ['No means no, and silence means no. Tell anyone on staff and we act on it. Anyone in violation of our ',
                 h('a', { href: 'terms.html#guidelines' }, 'participation guidelines'), ' will be banned from future events.']],
-            ].map(([t, d]) => h('div', {}, h('h3', {}, t), h('p', {}, d)))),
+            ], 'div')))),
+        h('div', { class: 'end' },
           !me && link('/join', 'Sign up', 'primary'),
           !cfg.paymentLinks.early && h('p', { class: 'hint' }, 'Tickets aren’t on sale yet. We’ll email you when they are.')));
     },

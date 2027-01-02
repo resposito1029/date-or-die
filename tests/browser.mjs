@@ -37,6 +37,10 @@ try {
   for (const x of ['.when', '.hero .primary']) assert.ok(await page.locator(x).evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), `${x} is below the fold`);
   await page.unroute('**/js/config.js'); await page.goto('about:blank');
   await page.goto(base); await h1('Date or Die'); await page.evaluate(() => document.fonts.ready); await shot('1-landing');
+  assert.equal(await page.locator('.landing details').count(), 5); assert.equal(await page.locator('.landing details[open]').count(), 0, 'sections start closed');
+  await page.getByRole('heading', { name: 'Tickets' }).click(); await page.getByText('Signing up doesn’t hold the early price.').waitFor();
+  await page.locator('summary').last().press('Enter');
+  await page.getByRole('link', { name: 'participation guidelines' }).waitFor(); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'open sections fit the phone');
   await page.goto(base + '#me'); await h1('Log in'); // not logged in
   await next('Log in'); await page.getByText('Enter your email address.').waitFor();
   await page.goto(base); await page.getByRole('link', { name: 'Sign up' }).first().click(); await h1('Sign up');
