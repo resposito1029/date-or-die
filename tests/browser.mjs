@@ -131,9 +131,14 @@ try {
 
   await page.addInitScript(() => { window.DEMO_GUESTS = [
     { user_id: '1', ticket_id: 't1', email: 'a@example.com', first_name: '=Sam', age: 31, gender: 'woman', open_to: ['man', 'non_binary'], age_min: 28, age_max: 38, price_cents: null, status: 'reserved' },
-    { user_id: '2', email: 'b@example.com', open_to: [] }]; });
-  await page.goto(base + 'organiser.html'); await page.getByText('1 signed up, 0 paid, 1 not finished.').waitFor();
-  await next('Mark paid'); await page.getByText('1 signed up, 1 paid').waitFor(); await page.getByText('Paid €25').waitFor(); await shot('7-organiser');
+    { user_id: '3', ticket_id: 't3', email: 'banned@example.com', first_name: 'Max', age: 40, gender: 'man', open_to: ['woman'], age_min: 28, age_max: 48, price_cents: 2500, status: 'paid', news_opt_in_at: '2027-01-06T10:00:00Z', banned: true },
+    { user_id: '2', email: 'b@example.com', open_to: [], news_opt_in_at: '2027-01-06T10:00:00Z' }]; });
+  await page.goto(base + 'organiser.html'); await page.getByText('2 signed up, 1 paid, 1 not finished.').waitFor();
+  await next('Mark paid'); await page.getByText('2 signed up, 2 paid').waitFor(); assert.equal(await page.getByText('Paid €25').count(), 2);
+  const csv = async (n) => { const [d] = await Promise.all([page.waitForEvent('download'), page.locator('.list button').nth(n).click()]); return readFileSync(await d.path(), 'utf8').replace('\ufeff', ''); };
+  assert.equal(await csv(0), '"Email","First name","Said yes on"\r\n"b@example.com","","2027-01-06"', 'news list: only who ticked it, nobody banned');
+  assert.equal(await csv(2), '"Email","First name"\r\n"a@example.com","\'=Sam"', 'ticket holders');
+  assert.ok(await page.locator('.list button').nth(1).isDisabled(), 'an empty list has nothing to export'); await shot('7-organiser');
 
   await page.goto(base + 'checkin.html'); await h1('Door staff only');
   await page.addInitScript(() => {

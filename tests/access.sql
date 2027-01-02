@@ -79,6 +79,7 @@ select t.fails($$update public.profiles set user_id = gen_random_uuid()$$, 'row-
 
 select t.login('org@x');
 select t.ok((select count(*) = 2 from public.organiser_guests()), 'organiser lists guests');
+select t.ok((select news_opt_in_at is null and not banned from public.organiser_guests() where email = 'a@x'), 'no news without a tick');
 select t.ok((select count(*) = 1 from storage.objects), 'organiser can see selfies');
 select t.ok((select count(*) = 0 from public.profiles), 'organiser cannot browse raw profiles');
 select public.organiser_set_paid((select ticket_id from public.organiser_guests() where status = 'reserved'), true);
@@ -144,6 +145,9 @@ select t.ok((select tier = 'full' and price_cents = 3000 from public.my_price())
 set role authenticated;
 select t.login('banned@x');
 select t.fails('select public.complete_signup()', 'not_allowed', 'banned email refused');
+
+select t.login('org@x');
+select t.ok((select banned from public.organiser_guests() where email = 'banned@x'), 'banned email is marked for the mailing lists');
 
 select t.login('g1@x');
 update public.profiles set matching_consent_at = null;

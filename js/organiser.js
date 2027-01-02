@@ -7,14 +7,29 @@
 
   // A leading = + - @ would run as a formula in Excel or Sheets.
   const cell = (v) => `"${String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
-  const exportCsv = (guests) => {
-    const rows = [['Name', 'Email', 'Age', 'Gender', 'Open to', 'Age from', 'Age to', 'Status', 'Joined'],
-      ...guests.map((g) => [g.first_name, g.email, g.age, shown(g), wants(g), g.age_min, g.age_max, state(g), g.joined_at])];
+  const download = (name, rows) => {
     const file = new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' });
-    const a = h('a', { href: URL.createObjectURL(file), download: 'date-or-die-guests.csv' });
+    const a = h('a', { href: URL.createObjectURL(file), download: `date-or-die-${name}.csv` });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
+
+  const exportCsv = (guests) => download('guests', [['Name', 'Email', 'Age', 'Gender', 'Open to', 'Age from', 'Age to', 'Status', 'Joined'],
+    ...guests.map((g) => [g.first_name, g.email, g.age, shown(g), wants(g), g.age_min, g.age_max, state(g), g.joined_at])]);
+
+  // Mailing lists carry only what a mail service needs: no age, gender or who someone dates.
+  const lists = [
+    ['news', 'News', 'ticked “Email me about future Date or Die nights”. The only list for promotion.', (g) => g.news_opt_in_at],
+    ['unpaid', 'Signed up, not paid', 'for “tickets are on sale” and nothing else.', (g) => g.status === 'reserved'],
+    ['paid', 'Ticket holders', 'for practical emails about the night.', (g) => g.status === 'paid'],
+  ];
+  const mailing = (guests) => lists.map(([name, title, use, test]) => {
+    const on = guests.filter((g) => !g.banned && test(g));
+    return h('div', { class: 'list' }, h('p', {}, h('strong', {}, `${title} (${on.length})`), `: ${use}`),
+      h('button', { type: 'button', class: 'secondary', disabled: !on.length, onclick: () => download(`mail-${name}`,
+        [['Email', 'First name', ...(name === 'news' ? ['Said yes on'] : [])],
+          ...on.map((g) => [g.email, g.first_name, ...(name === 'news' ? [g.news_opt_in_at.slice(0, 10)] : [])])]) }, 'Export'));
+  });
 
   const pools = (guests) => {
     const done = guests.filter((g) => g.status);
@@ -51,7 +66,10 @@
             g.ticket_id && h('button', { type: 'button', onclick: async () => {
               try { await api.organiserSetPaid(g.ticket_id, g.status !== 'paid'); await draw(); } catch { error.textContent = 'That didn’t save. Try again.'; }
             } }, g.status === 'paid' ? 'Undo paid' : 'Mark paid'))))))),
-      h('button', { type: 'button', class: 'secondary', onclick: () => exportCsv(guests) }, 'Export as CSV')));
+      h('button', { type: 'button', class: 'secondary', onclick: () => exportCsv(guests) }, 'Export as CSV'),
+      h('h2', {}, 'Mailing lists'),
+      h('p', { class: 'hint' }, 'Export a fresh list before every mailing. People change their mind on the site, and an old file doesn’t know.'),
+      mailing(guests)));
   };
 
   draw().catch((err) => {

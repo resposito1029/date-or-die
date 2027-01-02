@@ -142,3 +142,8 @@ thead th { color: var(--grey); font-weight: 500; }
 .guest .no { color: var(--danger); }
 .guest .actions { flex-wrap: wrap; gap: 4px 14px; font-size: 14px; margin-top: auto; }
 .guest .actions button { padding: 6px 0; }
+
+.list { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.list p { flex: 1 1 260px; }
+.list button { padding: 10px 20px; }
+.list button:disabled { opacity: .4; cursor: default; }
