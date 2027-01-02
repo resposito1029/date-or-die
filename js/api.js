@@ -81,7 +81,7 @@
 
     async organiserFits() { return must(await sb.rpc('organiser_fits')); },
     async myNight() { return must(await sb.rpc('my_night')); },
-    async myTap(other, yes) { return must(await sb.rpc('my_tap', { other, yes })); },
+    async myTap(other, say) { return must(await sb.rpc('my_tap', { other, say })); },
     async myAnswer(yes) { return must(await sb.rpc('my_answer', { yes })); },
     async myLeave() { return must(await sb.rpc('my_leave')); },
     async myFeedback(score, words) { return must(await sb.rpc('my_feedback', { score, words })); },
@@ -90,7 +90,7 @@
     async gameMore(trk, minutes) { return must(await sb.rpc('game_more', { trk, minutes })); },
     async gameReset(word) { return must(await sb.rpc('game_reset', { word })); },
     async crewGuest(n) { return must(await sb.rpc('crew_guest', { n })); },
-    async crewTap(n, other, yes) { return must(await sb.rpc('crew_tap', { n, other, yes })); },
+    async crewTap(n, other, say) { return must(await sb.rpc('crew_tap', { n, other, say })); },
     async crewAnswer(n, yes) { return must(await sb.rpc('crew_answer', { n, yes })); },
     async crewLeave(n) { return must(await sb.rpc('crew_leave', { n })); },
     async nightClock() { return must(await sb.rpc('night_clock')); },

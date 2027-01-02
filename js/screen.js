@@ -2,8 +2,8 @@
 (() => {
   const { DOD_API: api, DOD_CLOCK: clock, DOD_CONFIG: cfg, h } = window;
   const main = document.querySelector('main');
-  const rules = ['Your phone shows numbers that fit you. Find them in the garden.', 'Talk to anyone, as long as you like. Tap yes or no in private.',
-    'Two yeses: you go to the temple together.', 'After each date you answer alone. One no and you both die.', 'The dead get a shot and a dance floor.'];
+  const rules = ['Your phone shows numbers that fit you. Find them in the garden.', 'Talk to anyone, as long as you like. Tap yes, maybe or no in private.',
+    'Two yeses: you’re a couple, and your numbers are crossed out for everyone else.', 'After each date you answer alone. One no and you both die.', 'The dead get a shot and a dance floor.'];
   const says = {
     wait: ['The intro starts in', cfg.introAt], intro: ['The garden opens soon'], hunt1: ['First hunt, the bell rings in'], result: ['Second chance starts in'],
     hunt2: ['Second hunt, the bell rings in'], over: ['Welcome to the Dead Pool'],

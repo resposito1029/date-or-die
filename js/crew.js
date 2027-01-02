@@ -52,7 +52,7 @@
   const input = h('input', { id: 'number', name: 'number', inputMode: 'numeric', autocomplete: 'off' });
   const states = { wait: 'Waiting for the intro', intro: 'Waiting for the garden', second_chance: 'Second chance: large garden', dead: 'Died: to the hut', said_no: 'Out: to the hut',
     no_answer: 'Out, no answer: to the hut', party: 'Came in after the lists: party only', left: 'Left the game', ticket: 'Not checked in' };
-  const line = (v) => states[v.state] ?? { matched: `With ${v.partner}: to the temple`, date: `With ${v.partner}`, answer: `With ${v.partner}: needs an answer`,
+  const line = (v) => states[v.state] ?? { paired: `Found ${v.partner}, waiting for the bell`, matched: `With ${v.partner}: to the temple`, date: `With ${v.partner}`, answer: `With ${v.partner}: needs an answer`,
     hold: `With ${v.partner}: two-minute wait`, survived: `Survived with ${v.partner}`, hunt: 'Hunting' }[v.state];
   const open = (v) => {
     const again = (fn) => async () => {
@@ -61,10 +61,10 @@
     };
     guest.replaceChildren(h('section', { class: 'ticket' }, h('h2', {}, `Number ${v.number}`), h('p', {}, line(v)),
       v.state === 'answer' && h('div', { class: 'answers' }, button('Says yes', 'secondary', again(() => api.crewAnswer(v.number, true))), button('Says no', 'secondary', again(() => api.crewAnswer(v.number, false)))),
-      v.list && h('ul', { class: 'numbers' }, v.list.map((g) => h('li', {}, h('span', { class: 'num' }, String(g.number)),
-        button('Yes', 'say-yes', again(async () => { const r = await api.crewTap(v.number, g.number, true); said.textContent = `Saved: yes to ${g.number}.`; return r; })),
-        button('No', 'say-no', again(async () => { const r = await api.crewTap(v.number, g.number, false); said.textContent = `Saved: no to ${g.number}.`; return r; }))))),
-      said, ['hunt', 'matched', 'second_chance', 'date', 'answer', 'hold'].includes(v.state) && button('Take them out of the game', 'quiet', again(() => api.crewLeave(v.number))),
+      v.list && h('ul', { class: 'numbers' }, v.list.map((g) => h('li', {}, h('span', { class: 'num' }, g.taken ? h('s', {}, String(g.number)) : String(g.number)),
+        g.taken ? h('span', { class: 'found' }, 'Found someone') : h('div', { class: 'says' }, ['yes', 'maybe', 'no'].map((say) =>
+          button(say[0].toUpperCase() + say.slice(1), `say-${say}`, again(async () => { const r = await api.crewTap(v.number, g.number, say); said.textContent = `Saved: ${say} to ${g.number}.`; return r; }))))))),
+      said, ['hunt', 'paired', 'matched', 'second_chance', 'date', 'answer', 'hold'].includes(v.state) && button('Take them out of the game', 'quiet', again(() => api.crewLeave(v.number))),
       button('Close', 'quiet', () => guest.replaceChildren())));
   };
   const said = h('p', { class: 'hint', role: 'status' });

@@ -123,7 +123,7 @@
           h('ol', { class: 'steps' },
             ...[
               ['Arrive', 'We check your ID at the door, verify you are the same person who registered, and give you a wristband and a number to wear on your front and back. Check-in closes 30 mins after the start of the event so we only match the people who actually show up.'],
-              ['Meet your matches', 'Once check-in closes, your phone shows a ranked list of numbers and each one belongs to someone in the crowd. You have half an hour at most to chat with whoever you like, and you say yes or no in private. If you both say yes, you head into the temple when the bell rings. If not, you get a second, shorter hunt.'],
+              ['Meet your matches', 'Once check-in closes, your phone shows a ranked list of numbers and each one belongs to someone in the crowd. You have half an hour at most to chat with whoever you like, and you tap yes, maybe or no in private. If you both say yes, you’re off the list for everyone else and head into the temple when the bell rings. If not, you get a second, shorter hunt.'],
               ['Enter the temple', 'A small, intimate structure in the middle of the garden where you can talk in peace and get out of the cold. At the end of the round you split up and each decide alone. One no kills you both. That’s life, babe. Try again next time.'],
               ['Survive the courtyard', 'Couples who commit go on one last date of 15 minutes, with the option to bail at the end. If there’s little chemistry, no one is forced to continue.'],
               ['Join the party', 'However far you get, you can end the night in the Dead Pool with a DJ, a bar and everyone who died before you.'],

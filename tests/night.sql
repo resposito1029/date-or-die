@@ -49,7 +49,7 @@ select t.login('n126@x');
 select t.ok((select public.my_night() ->> 'state' = 'ticket' and public.my_night() ->> 'ticket' is not null), 'before check-in the page is a ticket');
 select t.as_user(1);
 select t.ok((select public.my_night() ->> 'state' = 'wait'), 'after check-in: wait');
-select t.fails('select public.my_tap(2, true)', 'hunt_closed', 'no taps before the hunt');
+select t.fails($$select public.my_tap(2, 'yes')$$, 'hunt_closed', 'no taps before the hunt');
 
 select t.login('org@x');
 select public.game_next('hunt', 'wait');
@@ -76,27 +76,50 @@ begin
     where f.fits and f.a in (select user_id from private.live_players(n)) and f.b in (select user_id from private.live_players(n))
     order by f.score * random() desc limit talks loop
     exit when private.hunt_now(n) is distinct from h;
-    perform t.as_user(r.x); perform public.my_tap(r.y, random() < chance);
+    continue when exists (select 1 from private.mutual(n, h) m join private.players p on p.user_id in (m.a, m.b) where p.number in (r.x, r.y));
+    perform t.as_user(r.x); perform public.my_tap(r.y, case when random() < chance then 'yes' when random() < .5 then 'maybe' else 'no' end);
     exit when private.hunt_now(n) is distinct from h;
-    perform t.as_user(r.y); perform public.my_tap(r.x, random() < chance);
+    perform t.as_user(r.y); perform public.my_tap(r.x, case when random() < chance then 'yes' when random() < .5 then 'maybe' else 'no' end);
   end loop;
 end $$;
+-- Maybe is only a note. Two yeses are a couple at once, and the rest sees them crossed out.
+create temp table m3 as select p.number x, q.number y, (select min(o.number) from private.pairs f2 join private.players o on o.user_id = case when f2.a = p.user_id then f2.b else f2.a end
+    where f2.fits and p.user_id in (f2.a, f2.b) and o.user_id <> q.user_id) z
+  from private.pairs f join private.players p on p.user_id = f.a join private.players q on q.user_id = f.b where f.fits order by f.score desc limit 1;
+grant select on m3 to authenticated;
+create function t.item(n int) returns jsonb language sql as $$ select e from jsonb_array_elements(public.my_night() -> 'list') e where (e ->> 'number')::int = n $$;
+grant execute on function t.item(int) to authenticated;
+set role authenticated;
+select t.as_user(x) from m3; select public.my_tap(y, 'maybe') is not null from m3;
+select t.ok((select t.item(y) ->> 'tap' = 'maybe' from m3), 'a maybe stays on my own page');
+select t.as_user(y) from m3; select public.my_tap(x, 'yes') is not null from m3;
+select t.ok((select public.my_night() ->> 'state' = 'hunt' and t.item(x) ->> 'taken' = 'false' from m3), 'yes plus maybe is no couple, and the maybe stays secret');
+select t.as_user(x) from m3; select public.my_tap(y, 'yes') is not null from m3;
+select t.ok((select public.my_night() @> jsonb_build_object('state', 'paired', 'partner', y) from m3), 'two yeses: a couple at once');
+select t.as_user(y) from m3; select t.ok((select public.my_night() @> jsonb_build_object('state', 'paired', 'partner', x) from m3), 'and the other one hears it too');
+select t.fails($$select public.my_tap((select x from m3), 'no')$$, 'taken', 'a couple stands until the temple');
+select t.as_user(z) from m3; select t.ok((select t.item(x) ->> 'taken' = 'true' and not t.item(x) ? 'partner' from m3), 'others see the number crossed out, not with whom');
+select t.fails($$select public.my_tap((select x from m3), 'yes')$$, 'taken', 'nobody can tap a crossed-out number');
+select t.fails($$select public.my_tap((select number from public.tickets limit 1), 'perhaps')$$, '', 'only yes, maybe and no');
+reset role;
 select t.play(.3, 120);
 select t.ok(t.stage('hunt') = 'hunt1', 'the bell stays quiet below the cutoff');
 set role authenticated;
 select t.login('org@x');
 select t.ok((select (b ->> 'mutual')::int < (b ->> 'bell_at')::int and (b ->> 'bell_at')::int = 18 from public.game_board() b), '125 guests: the bell waits for 18 couples');
 select public.game_board() - 'couples' - 'now' as board;
-select t.as_user(3);
+reset role; create temp table free1 as select min(number) n from private.live_players(private.current_night()) p where not exists (select 1 from private.mutual(private.current_night(), 1) m where p.user_id in (m.a, m.b));
+grant select on free1 to authenticated; set role authenticated;
+select t.as_user(n) from free1;
 \timing on
 select count(public.my_night()) from generate_series(1, 200);
 \timing off
 select t.ok((select v ->> 'state' = 'hunt' and not v::text ~ 'yes_from|liked' from public.my_night() v), 'the page never says who tapped you');
-select t.fails('select public.my_tap(3, true)', 'not_on_list', 'cannot tap yourself');
-select t.fails('select public.my_tap(999, true)', 'not_on_list', 'cannot tap a number off the list');
+select t.fails($$select public.my_tap((select n from free1), 'yes')$$, 'not_on_list', 'cannot tap yourself');
+select t.fails($$select public.my_tap(999, 'yes')$$, 'not_on_list', 'cannot tap a number off the list');
 select t.skip('hunt');
 select t.ok((select public.my_night() ->> 'state' in ('matched', 'second_chance')), 'the first page to look rings the bell');
-select t.fails('select public.my_tap(4, true)', 'hunt_closed', 'no taps after the bell');
+select t.fails($$select public.my_tap(4, 'yes')$$, 'hunt_closed', 'no taps after the bell');
 reset role;
 select count(*) couples_after_hunt1 from private.couples;
 select t.ok((select count(*) = count(distinct x) from (select a x from private.couples union all select b from private.couples) z), 'nobody is in two couples');
@@ -134,6 +157,7 @@ select t.as_user(x) from c where k = 2; select t.ok((select public.my_night() @>
 -- Second hunt ends early: everyone says yes to everyone.
 select t.skip('hunt'); select public.night_clock() ->> 'stage';
 reset role;
+select t.ok((select count(*) > 0 and count(*) = (select count(*) from private.taps where hunt = 1 and yes is null) from private.taps where hunt = 2 and yes is null), 'maybes are kept for the second hunt');
 select t.ok((select count(*) from private.live_players(private.current_night()) p where p.level < 3 and
   (select count(*) from private.pairs r join private.live_players(private.current_night()) o on o.user_id = case when r.a = p.user_id then r.b else r.a end where r.fits and p.user_id in (r.a, r.b)) < 3) = 0,
   'second hunt: short lists are topped up again');

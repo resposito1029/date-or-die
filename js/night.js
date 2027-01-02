@@ -12,7 +12,7 @@
     try { show(await fn()); } catch (err) {
       console.warn(err);
       // The bell rang between looking and tapping: the next look shows what happened.
-      if (/hunt_closed|not_on_list|not_now/.test(err.message)) await look().catch(() => {});
+      if (/hunt_closed|not_on_list|not_now|taken/.test(err.message)) await look().catch(() => {});
       else problem.textContent = 'That wasn’t saved. Check your connection and tap again.';
     } finally { busy = false; main.inert = false; }
   };
@@ -24,9 +24,11 @@
   const time = (v) => v.ends_at && clock.countdown(v.ends_at);
 
   const row = (g, strongest) => {
-    const say = (yes, text) => h('button', { type: 'button', class: yes ? 'say-yes' : 'say-no', 'aria-pressed': String(g.yes === yes), 'aria-label': `${text} to ${g.number}`,
-      onclick: act(() => api.myTap(g.number, g.yes === yes ? null : yes)) }, text);
-    const el = h('li', { class: g.yes === false ? 'nope' : null }, h('span', { class: 'num' }, String(g.number)), say(true, 'Yes'), say(false, 'No'));
+    const el = h('li', { class: g.taken ? 'taken' : g.tap === 'no' ? 'nope' : null }, h('span', { class: 'num' }, g.taken ? h('s', {}, String(g.number)) : String(g.number)),
+      g.taken ? h('span', { class: 'found' }, 'Found someone')
+        : h('div', { class: 'says' }, ['Yes', 'Maybe', 'No'].map((text) => { const say = text.toLowerCase();
+          return h('button', { type: 'button', class: `say-${say}`, 'aria-pressed': String(g.tap === say), 'aria-label': `${text} to ${g.number}`,
+            onclick: act(() => api.myTap(g.number, g.tap === say ? null : say)) }, text); })));
     // Strong matches are bright, weak ones fade, but always stay readable.
     el.style.setProperty('--fade', (0.5 + 0.5 * (g.score / strongest) ** 3).toFixed(2));
     return el;
@@ -55,13 +57,16 @@
     intro: (v) => page(v, 'Listen to Bobby', 'When the garden opens, your list appears here.'),
     hunt: (v) => {
       const strongest = Math.max(1, ...v.list.map((g) => g.score));
+      const maybes = v.list.filter((g) => g.tap === 'maybe' && !g.taken);
       return page(v, v.hunt === 1 ? 'Find each other' : 'Second chance', null, time(v), prompt(prompts[`hunt${v.hunt}`]),
         h('p', { class: 'intro' }, v.hunt === 1 ? 'These numbers fit you, the strongest first. Talk to anyone, for as long as you like. The bell may ring early.' : 'These numbers are still in the garden. The bell may ring early.'),
         v.wider && h('p', { class: 'hint' }, 'Some people didn’t come, so your list is a little wider than your own settings.'),
+        maybes.length > 0 && h('p', { class: 'maybes' }, 'Your maybes: ', h('strong', {}, maybes.map((g) => g.number).join(', '))),
         v.list.length ? h('ul', { class: 'numbers' }, v.list.map((g) => row(g, strongest)))
           : h('p', { class: 'warning' }, 'Nobody here fits your list tonight. Come and find Bobby.'),
-        h('p', { class: 'hint' }, 'Nobody sees your taps. Two yeses make a couple, and if you have more than one, the earliest counts. You can change your mind until the bell.'));
+        h('p', { class: 'hint' }, 'Nobody sees your taps. A maybe is a note to yourself. Two yeses make you a couple on the spot, so save your yes for someone you mean it with. A crossed-out number found someone.'));
     },
+    paired: (v) => page(v, ['It’s ', n(v.partner)], `You both said yes, so nobody can take ${v.partner} from you now. Stay together. When the bell rings, you go to the temple.`, time(v), prompt(prompts[`hunt${v.hunt}`])),
     matched: (v) => page(v, ['It’s ', n(v.partner)], `You both said yes. Find ${v.partner} and go to the temple together.`, time(v), h('p', { class: 'hint' }, 'The gatekeeper is waiting just inside.')),
     second_chance: (v) => page(v, 'Second chance', 'No couple yet. Go to the large garden next to the hut, a new list is coming.', time(v)),
     date: (v) => page(v, v.round === 1 ? 'The temple' : 'The last date', `You and ${v.partner}. ${v.round === 1 ? 'The temple and the garden around it are yours' : 'Stay around the temple'}, inside or out.`, time(v), prompt(prompts[`date${v.round}`])),
@@ -87,7 +92,7 @@
     return c;
   };
 
-  const inGame = new Set(['hunt', 'matched', 'second_chance', 'date', 'answer', 'hold']);
+  const inGame = new Set(['hunt', 'paired', 'matched', 'second_chance', 'date', 'answer', 'hold']);
   const show = (v) => {
     clock.sync(v.now);
     const key = JSON.stringify({ ...v, now: null });

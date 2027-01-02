@@ -63,41 +63,43 @@ def night(seed):
         if h == 2:
             lv = dict(q("select user_id::text, level from private.players where night_id=%s", nid))
             for u in live:
-                L[u] = [who[x['number']] for x in call(u, "select public.my_night()")['list']]
+                L[u] = [who[x['number']] for x in call(u, "select public.my_night()")['list'] if not x['taken']]
                 if set(L[u]) != {v for v in live if v != u and not legal(P[u], P[v], lv[u], lv[v])}: bad.append('list2')
             res['widened2'] = sum(lv[u] > 0 for u in live); res['list2'] = sorted(len(L[u]) for u in live)
-        met = set() if h == 1 else met
-        say = {}; order = []; ev = []; rang = None; t = 0; talks = collections.Counter(); seq = 0
+        met = set() if h == 1 else met; back = set()
+        say = {k: v for k, v in say.items() if v == 'maybe'} if h == 2 else {}; paired = {}; rang = None; t = 0; talks = collections.Counter(); seq = 0
         def stage(): return q("select stage from private.clock where night_id=%s and track='hunt'", nid)[0][0]
         pend = []
         while t < mins and not rang:
             for e in sorted(x for x in pend if x[0] <= t):
-                pend.remove(e); _, a, b = e; pair = []
+                pend.remove(e); _, a, b = e
                 for x, y in R.sample([(a, b), (b, a)], 2):
-                    if rang or P[x]['flaky'] and R.random() < .5: continue
-                    d = yes(x, y); pair.append(d); call(x, "select public.my_tap(%s,%s)", num[y], d); say[x, y] = d
-                    if d and say.get((y, x)): order.append((x, y))
-                    if d and R.random() < .03 and stage() in ('hunt1', 'hunt2'): call(x, "select public.my_tap(%s,%s)", num[y], False); say[x, y] = False   # changes their mind
-                    used = {}; k = 0
-                    for m, n in order:
-                        if say[m, n] and say[n, m] and m not in used and n not in used: used[m] = n; used[n] = m; k += 1
-                    # a mind changed back later can reorder; handled by the final compare
-                    if (stage() in ('result', 'over')) != (k >= half): bad.append('bell')
+                    if rang or x in paired or y in paired or P[x]['flaky'] and R.random() < .5: continue
+                    again = say.get((x, y)) == 'maybe'
+                    w = ('yes' if R.random() < .5 else 'maybe') if again else 'yes' if yes(x, y) else 'maybe' if R.random() < .35 else 'no'
+                    call(x, "select public.my_tap(%s,%s)", num[y], w); say[x, y] = w
+                    if w == 'yes' and say.get((y, x)) == 'yes': paired[x] = y; paired[y] = x; free[x] = free[y] = 99   # both hear it at once
+                    elif w == 'yes' and R.random() < .03: call(x, "select public.my_tap(%s,%s)", num[y], 'no'); say[x, y] = 'no'   # changes their mind
+                    if (stage() in ('result', 'over')) != (len(paired) // 2 >= half): bad.append('bell')
                     if stage() in ('result', 'over'): rang = t
-                if pair == [True, True] and R.random() < .5: free[a] = free[b] = 99   # they know, and stop hunting
             if rang: break
+            for u in R.sample(live, 3):   # what three phones show right now
+                v = call(u, "select public.my_night()")
+                if u in paired: ok = v['state'] == 'paired' and who[v['partner']] == paired[u]
+                else: ok = v['state'] == 'hunt' and {who[g['number']]: g['tap'] for g in v['list'] if who[g['number']] in live} == {x: say.get((u, x)) for x in L[u]} and all(g['taken'] == (who[g['number']] in paired or who[g['number']] in taken) for g in v['list'])
+                if not ok: bad.append('phone')
             idle = [u for u in live if free[u] <= t]; R.shuffle(idle); busy = set()
             for u in idle:
                 if u in busy: continue
                 opts = [v for v in L[u] if v in free and free[v] <= t and v not in busy and frozenset((u, v)) not in met]
-                if not opts or R.random() < .5: continue           # can't find anyone this minute
+                if R.random() < .5: continue           # can't find anyone this minute
+                if not opts: opts = [v for v in L[u] if say.get((u, v)) == 'maybe' and free.get(v, 99) <= t and v not in busy and (u, v) not in back]; back |= {(u, v) for v in opts[:1]}   # back to a maybe
+                if not opts: continue
                 v = opts[min(int(R.expovariate(.5)), len(opts) - 1)]   # mostly from the top of the list
                 met.add(frozenset((u, v))); busy |= {u, v}; d = R.uniform(3, 7); free[u] = free[v] = t + d + 1; pend.append((t + d, u, v)); talks[u] += 1; talks[v] += 1
             t += 1
         if not rang: q("update private.clock set ends_at=now() where night_id=%s and track='hunt'", nid); q("select private.tick(%s)", nid)
-        mine = {}
-        for m, n in order:
-            if say[m, n] and say[n, m] and m not in mine and n not in mine: mine[m] = n; mine[n] = m
+        mine = paired
         got = {}
         for a, b in q("select a::text,b::text from private.couples where night_id=%s and hunt=%s", nid, h): got[a] = b; got[b] = a
         if got != mine: bad.append('couples')

@@ -30,7 +30,7 @@ const shot = async (n, full) => {
 };
 await context.addInitScript(() => {
   const soon = (s) => new Date(Date.now() + s * 1000).toISOString();
-  const list = [[47, 820], [12, 790], [81, 700], [3, 610], [99, 540], [26, 430], [70, 300]].map(([number, score]) => ({ number, score, yes: null }));
+  const list = [[47, 820], [12, 790], [81, 700], [3, 610], [99, 540], [26, 430], [70, 300]].map(([number, score]) => ({ number, score, tap: null, taken: false }));
   window.NIGHT = { state: 'ticket', ticket: '11111111-2222-3333-4444-555555555555' };
   window.SENT = [];
   const night = async () => ({ ...structuredClone(window.NIGHT), now: new Date().toISOString() });
@@ -41,7 +41,7 @@ await context.addInitScript(() => {
   window.BOARD = board;
   window.DEMO_NIGHT = {
     myNight: night,
-    async myTap(n, yes) { SENT.push([n, yes]); NIGHT.list.find((g) => g.number === n).yes = yes; return night(); },
+    async myTap(n, yes) { SENT.push([n, yes]); NIGHT.list.find((g) => g.number === n).tap = yes; return night(); },
     async myAnswer(yes) { SENT.push(yes); NIGHT.yes = yes; return night(); },
     async myLeave() { set({ state: 'left' }); return night(); },
     async myFeedback(s, w) { SENT.push([s, w]); NIGHT.feedback = true; return night(); },
@@ -49,7 +49,7 @@ await context.addInitScript(() => {
     async gameNext(t, s) { SENT.push([t, s]); BOARD.clocks.hunt = { stage: 'result', ends_at: soon(300) }; BOARD.clocks.couples1 = { stage: 'walk', ends_at: soon(300) };
       BOARD.mutual = BOARD.bell_at = null; BOARD.couples = [{ hunt: 1, a: 47, b: 112, round: 1, ended: false }, { hunt: 1, a: 5, b: 31, round: 1, ended: true }]; return structuredClone(BOARD); },
     async gameMore() { return structuredClone(BOARD); }, async gameReset() { return structuredClone(BOARD); },
-    async crewGuest(n) { if (n > 125) throw new Error('no_such_number'); return { number: n, state: 'hunt', hunt: 1, list: list.map(({ number, score }) => ({ number, score })) }; },
+    async crewGuest(n) { if (n > 125) throw new Error('no_such_number'); return { number: n, state: 'hunt', hunt: 1, list: list.map(({ number, score }) => ({ number, score, taken: number === 3 })) }; },
     async crewTap(n, o, y) { SENT.push([n, o, y]); return this.crewGuest(n); }, async crewAnswer(n) { return this.crewGuest(n); }, async crewLeave(n) { return { number: n, state: 'left' }; },
     async nightClock() { return window.CLOCK ?? null; },
   };
@@ -69,9 +69,14 @@ try {
   assert.equal(code, base + 'checkin.html#t=11111111-2222-3333-4444-555555555555');
   await say({ state: 'wait' }); await h1('You’re in'); await say({ state: 'intro' }); await h1('Listen to Bobby');
   await say({ state: 'hunt', hunt: 1, secs: 1500, wider: true, list: true }); await h1('Find each other');
-  await press('Yes to 47'); assert.deepEqual(await sent(), [47, true]);
+  await press('Yes to 47'); assert.deepEqual(await sent(), [47, 'yes']);
   await press('No to 81'); await press('Yes to 47'); assert.deepEqual(await sent(), [47, null], 'a second tap takes it back');
-  await press('Yes to 47'); assert.equal(await page.getByRole('button', { name: 'Yes to 47' }).getAttribute('aria-pressed'), 'true'); await shot('n2-hunt', true);
+  await press('Maybe to 12'); assert.deepEqual(await sent(), [12, 'maybe']); await press('Maybe to 99'); await press('Yes to 26');
+  assert.equal(await page.getByRole('button', { name: 'Maybe to 12' }).getAttribute('aria-pressed'), 'true'); await page.getByText('Your maybes: 12, 99').waitFor();
+  await page.evaluate(() => { for (const g of NIGHT.list) if ([3, 99].includes(g.number)) g.taken = true; document.dispatchEvent(new Event('visibilitychange')); });
+  await page.getByText('Found someone').nth(1).waitFor(); await page.getByText('Your maybes: 12', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Yes to 99' }).count(), 0, 'a crossed-out number has no buttons'); await shot('n2-hunt', true);
+  await say({ state: 'paired', partner: 12, hunt: 1, secs: 620 }); await h1('It’s 12'); await shot('n2b-paired');
   await say({ state: 'matched', partner: 47, secs: 290 }); await h1('It’s 47'); await shot('n3-matched');
   await say({ state: 'second_chance', secs: 290 }); await h1('Second chance');
   await say({ state: 'date', partner: 47, round: 1, secs: 1100 }); await h1('The temple'); await shot('n4-temple');
@@ -87,7 +92,7 @@ try {
 
   await page.goto(base + 'crew.html'); await h1('The night'); await page.getByText('17 of 18').waitFor(); await shot('c1-board', true);
   await press('Ring the bell now'); assert.deepEqual(await sent(), ['hunt', 'hunt1']); await page.getByRole('rowheader', { name: '47 + 112' }).waitFor(); await shot('c2-couples', true);
-  await page.getByLabel(/type their number/).fill('8'); await press('Open their page'); await page.getByRole('button', { name: 'Yes', exact: true }).first().click(); await page.getByText('Saved: yes to 47.').waitFor(); assert.deepEqual(await sent(), [8, 47, true]);
+  await page.getByLabel(/type their number/).fill('8'); await press('Open their page'); await page.getByRole('button', { name: 'Maybe', exact: true }).first().click(); await page.getByText('Saved: maybe to 47.').waitFor(); assert.deepEqual(await sent(), [8, 47, 'maybe']); await shot('c3-guest', true);
   await page.getByLabel(/type their number/).fill('999'); await press('Open their page'); await page.getByText('Nobody has that number.').waitFor();
   await page.goto(base + 'crew.html?gate'); await h1('The night');
   for (const t of ['Ring the bell now', '5 more minutes', 'Clear everything']) assert.equal(await page.getByRole('button', { name: t }).count(), 0, `gatekeeper has no "${t}"`);

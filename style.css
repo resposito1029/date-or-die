@@ -154,11 +154,16 @@ thead th { color: var(--grey); font-weight: 500; }
 .clock { font: 500 56px/1 var(--serif); color: var(--accent); font-variant-numeric: tabular-nums; }
 .prompt { background: var(--raised); padding: 20px; display: flex; flex-direction: column; gap: 18px; font: 500 24px/1.25 var(--serif); }
 .numbers { list-style: none; border-top: 1px solid var(--rule); }
-.numbers li { display: grid; grid-template-columns: 1fr 76px 76px; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.numbers li { display: grid; grid-template-columns: 1fr auto; gap: 8px; min-height: 73px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .num { font: 500 40px/1 var(--serif); font-variant-numeric: tabular-nums; opacity: var(--fade, 1); }
-.nope .num { opacity: .4; text-decoration: line-through; }
-.say-yes, .say-no { border: 1px solid var(--rule); padding: 13px 4px; }
+.nope .num, .taken .num { opacity: .4; }
+.taken s { text-decoration-thickness: 3px; }
+.found { color: var(--grey); font-size: 14px; }
+.maybes { color: var(--grey); } .maybes strong { color: var(--accent); }
+.says { display: grid; grid-template-columns: 62px 72px 62px; gap: 6px; }
+.say-yes, .say-maybe, .say-no { border: 1px solid var(--rule); padding: 13px 4px; }
 .say-yes[aria-pressed=true] { background: var(--off-white); color: var(--black); font-weight: 600; }
+.say-maybe[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .say-no[aria-pressed=true] { border-color: var(--danger); color: var(--danger); }
 .qr { width: min(100%, 320px); align-self: center; image-rendering: pixelated; }
 .scores { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; text-align: center; }

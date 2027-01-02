@@ -136,7 +136,8 @@ create table private.pairs (
 create table private.taps (
   night_id int references public.nights (id), hunt int,
   from_id uuid references auth.users (id) on delete cascade, to_id uuid references auth.users (id) on delete cascade,
-  yes boolean not null, at timestamptz not null default clock_timestamp(),
+  yes boolean, -- null = maybe: only a note for the guest, it never makes a couple
+  at timestamptz not null default clock_timestamp(),
   primary key (night_id, hunt, from_id, to_id));
 create table private.couples (
   id int primary key generated always as identity, night_id int not null references public.nights (id), hunt int not null,
@@ -246,6 +247,9 @@ begin
   if stg = 'hunt1' then
     perform private.build_lists(night);
   elsif stg = 'hunt2' then
+    -- Maybes are kept for the second hunt. A yes or no has to be given again.
+    insert into private.taps (night_id, hunt, from_id, to_id, yes, at) select x.night_id, 2, x.from_id, x.to_id, null, x.at from private.taps x
+      where x.night_id = night and x.hunt = 1 and x.yes is null;
     perform private.widen(night);
   elsif stg in ('result', 'over') then
     insert into private.couples (night_id, hunt, a, b) select night, h, m.a, m.b from private.mutual(night, h) m;
@@ -281,7 +285,7 @@ create function private.night_view(night int, uid uuid, crew boolean) returns js
 language plpgsql set search_path = '' as $$
 declare
   t public.tickets; me private.players; c private.couples; k private.clock; h private.clock;
-  other uuid; mine boolean; v jsonb; state text; n_other int;
+  other uuid; mine boolean; v jsonb; state text; n_other int; hn int; taken uuid[];
 begin
   perform private.tick(night);
   select * into t from public.tickets where night_id = night and user_id = uid;
@@ -302,13 +306,25 @@ begin
     if h.stage not in ('hunt1', 'hunt2') then
       return v || jsonb_build_object('state', case h.stage when 'result' then 'second_chance' else 'dead' end, 'ends_at', h.ends_at);
     end if;
-    return v || jsonb_build_object('state', 'hunt', 'hunt', private.hunt_now(night), 'ends_at', h.ends_at, 'wider', me.level > 0,
-      'list', (select coalesce(jsonb_agg(jsonb_build_object('number', o.number, 'score', r.score, 'yes', case when not crew then x.yes end)
-                 order by r.score desc, o.number), '[]')
-               from private.pairs r
-               join private.live_players(night) o on o.user_id = case when r.a = uid then r.b else r.a end
-               left join private.taps x on x.night_id = night and x.hunt = private.hunt_now(night) and x.from_id = uid and x.to_id = o.user_id
-               where r.night_id = night and r.fits and uid in (r.a, r.b)));
+    hn := private.hunt_now(night);
+    v := v || jsonb_build_object('hunt', hn, 'ends_at', h.ends_at);
+    -- Two yeses are a couple from that moment. Both hear it at once, and everyone else sees the numbers crossed out.
+    select array_agg(x), max(case when m.a = uid then m.b::text when m.b = uid then m.a::text end)::uuid into taken, other
+      from private.mutual(night, hn) m cross join lateral (values (m.a), (m.b)) z(x);
+    if other is not null then
+      return v || jsonb_build_object('state', 'paired', 'partner', (select number from private.players where night_id = night and user_id = other));
+    end if;
+    return v || jsonb_build_object('state', 'hunt', 'wider', me.level > 0,
+      'list', (select coalesce(jsonb_agg(jsonb_build_object('number', l.number, 'score', l.score, 'taken', l.taken,
+                   'tap', case when not crew and l.tapped then case l.yes when true then 'yes' when false then 'no' else 'maybe' end end)
+                 order by l.gone, l.score desc, l.number), '[]')
+               from (select o.number, r.score, x.yes, x.to_id is not null tapped, cc.id is not null gone, cc.id is not null or o.user_id = any (coalesce(taken, '{}')) taken
+                     from private.pairs r
+                     join private.players o on o.night_id = night and o.left_at is null and o.user_id = case when r.a = uid then r.b else r.a end
+                     left join private.couples cc on cc.night_id = night and o.user_id in (cc.a, cc.b)
+                     left join private.taps x on x.night_id = night and x.hunt = case when cc.id is null then hn else 1 end and x.from_id = uid and x.to_id = o.user_id
+                     -- Someone from a first-hunt couple only stays visible to those who might still look for them.
+                     where r.night_id = night and r.fits and uid in (r.a, r.b) and (cc.id is null or (x.to_id is not null and x.yes is distinct from false))) l));
   end if;
 
   select * into k from private.clock where night_id = night and track = 'couples' || c.hunt;
@@ -329,7 +345,8 @@ begin
     'outside', t.number > n_other, 'yes', case when not crew then mine end);
 end $$;
 
-create function private.tap(night int, uid uuid, other int, say boolean) returns void
+-- say: yes, no, maybe, or null to take it back.
+create function private.tap(night int, uid uuid, other int, say text) returns void
 language plpgsql set search_path = '' as $$
 declare h int; oid uuid;
 begin
@@ -342,13 +359,14 @@ begin
     join private.pairs r on r.night_id = night and r.fits and r.a = least(uid, o.user_id) and r.b = greatest(uid, o.user_id)
     where o.number = other;
   if oid is null then raise exception 'not_on_list'; end if;
+  if say not in ('yes', 'no', 'maybe') then raise exception 'bad_tap'; end if;
+  if exists (select 1 from private.mutual(night, h) m where uid in (m.a, m.b) or oid in (m.a, m.b)) then raise exception 'taken'; end if;
   if say is null then
     delete from private.taps where night_id = night and hunt = h and from_id = uid and to_id = oid;
   else
-    insert into private.taps (night_id, hunt, from_id, to_id, yes) values (night, h, uid, oid, say)
-      on conflict (night_id, hunt, from_id, to_id) do update set yes = excluded.yes, at = excluded.at where taps.yes <> excluded.yes;
+    insert into private.taps (night_id, hunt, from_id, to_id, yes) values (night, h, uid, oid, case say when 'yes' then true when 'no' then false end)
+      on conflict (night_id, hunt, from_id, to_id) do update set yes = excluded.yes, at = excluded.at where taps.yes is distinct from excluded.yes;
   end if;
-  -- Checked after every tap: a yes taken back can also free two people for other couples.
   if (select count(*) from private.mutual(night, h)) >= private.early_bell(night) then
     perform private.enter(night, 'hunt', case h when 1 then 'result' else 'over' end, now());
   end if;
@@ -389,9 +407,9 @@ create trigger consent_gone after update on public.profiles for each row execute
 -- ---- guests
 create function public.my_night() returns jsonb
 language sql security definer set search_path = '' as $$ select private.night_view(private.current_night(), (select auth.uid()), false) $$;
-create function public.my_tap(other int, yes boolean) returns jsonb
+create function public.my_tap(other int, say text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-begin perform private.tap(private.current_night(), auth.uid(), other, yes); return public.my_night(); end $$;
+begin perform private.tap(private.current_night(), auth.uid(), other, say); return public.my_night(); end $$;
 create function public.my_answer(yes boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin perform private.answer(private.current_night(), auth.uid(), yes); return public.my_night(); end $$;
@@ -452,9 +470,9 @@ begin
 end $$;
 create function public.crew_guest(n int) returns jsonb
 language sql security definer set search_path = '' as $$ select private.night_view(private.current_night(), private.by_number(n), true) $$;
-create function public.crew_tap(n int, other int, yes boolean) returns jsonb
+create function public.crew_tap(n int, other int, say text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-begin perform private.tap(private.current_night(), private.by_number(n), other, yes); return public.crew_guest(n); end $$;
+begin perform private.tap(private.current_night(), private.by_number(n), other, say); return public.crew_guest(n); end $$;
 create function public.crew_answer(n int, yes boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin perform private.answer(private.current_night(), private.by_number(n), yes); return public.crew_guest(n); end $$;
